@@ -445,12 +445,21 @@
               <input id="chat-file-input" type="file" accept="*/*" class="hidden" onchange="previewChatAttachment(event)" />
             </label>
 
-            <textarea id="chat-input" rows="1" placeholder="Ketik pesan..." autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"
+            <textarea id="chat-input" rows="1" placeholder="Ketik pesan..." enterkeyhint="send" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"
               onfocus="closeStickerDrawer()" oninput="autoResizeChatInput(this)" onkeydown="handleChatInputKeydown(event)"
               class="flex-1 border rounded-2xl px-3.5 py-2 text-[15px] leading-snug max-h-24 resize-none overflow-y-auto no-scrollbar focus:outline-none focus:border-rose-500 min-w-0"></textarea>
 
             <button type="button" id="btn-voice-record" onclick="startVoiceRecording()" title="Kirim Voice Note" class="p-2.5 rounded-full bg-slate-700 text-rose-500 shrink-0 active:scale-90 transition-transform">
               <i data-lucide="mic" class="w-5 h-5"></i>
+            </button>
+
+            <button type="button" id="btn-send-chat"
+              onmousedown="handleSendBtnMouseDown(event)"
+              ontouchend="handleSendBtnTouchEnd(event)"
+              onclick="handleSendBtnClick(event)"
+              style="touch-action: manipulation;"
+              title="Kirim Pesan" class="p-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 keep-white shrink-0 shadow active:scale-90 transition-transform">
+              <i data-lucide="send" class="w-5 h-5"></i>
             </button>
 
             <button type="button" id="btn-send-chat" onclick="sendChat()" title="Kirim Pesan" class="p-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 keep-white shrink-0 shadow active:scale-90 transition-transform">
