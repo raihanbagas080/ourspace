@@ -1,366 +1,3 @@
-
-Gemini
-Percakapan baru
-Koleksi
-Gambar
-Dijadwalkan
-Sesuaikan
-
-Selengkapnya
-Notebook baru
-Perbaikan Keyboard Chat
-Percakapan dengan Gemini
-gemini tolong revisi our space saya, agar kalo ngetik terus kirim biar keyboardnya ga nutup bro
-
-Kode atau file Our Space kamu belum muncul di obrolan ini (riwayat project-nya juga nggak ketemu di data saya), jadi saya belum bisa langsung merevisi kode aslinya.
-
-Kirim atau paste saja kode Our Space kamu ke sini—minimal bagian HTML/JSX input chat & tombol kirim beserta fungsi kirim pesannya (kalau mau langsung beres tinggal tempel full kodenya). Sebutkan juga itu berbasis web (HTML/JS, React) atau mobile app (Flutter, React Native).
-
-Sambil nunggu, kalau Our Space kamu berbasis web (HTML/JS), penyebab keyboard nutup saat pencet kirim biasanya cuma 3 hal ini:
-
-Tombol kirim merebut fokus (blur) dari input. Tambahkan e.preventDefault() pada event mousedown di tombol kirim supaya fokus tetap terkunci di kolom ketik.
-
-Input sempat di-disabled atau di-re-render. Saat proses kirim/loading, jangan set input.disabled = true (ini langsung menutup keyboard di HP).
-
-input.focus() dipanggil telat (setelah await atau setTimeout). Di browser HP seperti Safari/iOS, fokus harus dikembalikan secara sinkron tepat setelah nilai input dikosongkan.
-
-Contoh pola cepatnya:
-
-JavaScript
-sendBtn.addEventListener('mousedown', (e) => {
-  e.preventDefault();
-});
-
-chatForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const teks = input.value.trim();
-  if (!teks) return;
-
-  input.value = '';
-  input.focus(); // tetap sinkron sebelum proses async/fetch
-
-  kirimPesanKeServer(teks);
-});
-Tempel saja kode Our Space kamu di balasan berikutnya, nanti langsung saya revisi bagian yang bikin keyboardnya nutup (sekalian cek biar tetap mulus di Android & iOS).
-
-yg mana ya bro?
-
-Pilih file index.html bro.   
-image_6efb3f.png
-
-Kelihatan dari bagian Languages di kanan bawah bahwa project kamu isinya 99.3% HTML dan cuma 0.7% JavaScript, jadi hampir seluruh tampilan chat, input teks, tombol kirim, dan logika JavaScript-nya pasti ada di dalam index.html (sedangkan OneSignalSDKWorker.js dan firebase-messaging-sw.js cuma service worker buat notifikasi, manifest.json buat konfigurasi PWA, .well-known berisi assetlinks.json, dan file .png cuma ikon).   
-image_6efb3f.png
-
-Cara ngirimnya paling gampang:
-
-Klik index.html di daftar file itu.   
-image_6efb3f.png
-
-Di pojok kanan atas tampilan kodenya di GitHub, klik ikon Copy raw file (ikon dua kotak bertumpuk) kalau mau langsung paste ke chat ini, atau klik ikon Download raw file (panah ke bawah) lalu upload file index.html-nya ke sini (lebih disarankan kalau kodenya panjang banget biar nggak kepotong).
-
-Kalau nanti sudah di-upload atau di-paste, sekalian bilang saja biasa dibuka lewat Chrome Android, Safari iOS, atau WebView/APK biar perbaikannya langsung pas.
-
-Ketemu penyebabnya di index.html kamu bro. Keyboard nutup tiap kali kirim pesan karena dua hal:
-
-Tombol #btn-send-chat cuma pakai onclick="sendChat()" tanpa menahan event mousedown/touchend, jadi pas ditekan fokus langsung pindah dari <textarea id="chat-input"> ke tombol dan OS langsung menutup keyboard.
-
-Fungsi sendChat() tidak mengembalikan fokus (input.focus()) secara sinkron sebelum proses await (upload/push ke Firebase).   
-index.html
-
-Cukup ganti 3 bagian kecil ini di index.html (bisa langsung pakai ikon pensil Edit di GitHub, lalu Ctrl+F):
-
-1. Tambah enterkeyhint="send" & kunci fokus di tombol kirim
-Cari:
-
-HTML
-            <textarea id="chat-input" rows="1" placeholder="Ketik pesan..." autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"
-              onfocus="closeStickerDrawer()" oninput="autoResizeChatInput(this)" onkeydown="handleChatInputKeydown(event)"
-              class="flex-1 border rounded-2xl px-3.5 py-2 text-[15px] leading-snug max-h-24 resize-none overflow-y-auto no-scrollbar focus:outline-none focus:border-rose-500 min-w-0"></textarea>
-
-            <button type="button" id="btn-voice-record" onclick="startVoiceRecording()" title="Kirim Voice Note" class="p-2.5 rounded-full bg-slate-700 text-rose-500 shrink-0 active:scale-90 transition-transform">
-              <i data-lucide="mic" class="w-5 h-5"></i>
-            </button>
-
-            <button type="button" id="btn-send-chat" onclick="sendChat()" title="Kirim Pesan" class="p-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 keep-white shrink-0 shadow active:scale-90 transition-transform">
-              <i data-lucide="send" class="w-5 h-5"></i>
-            </button>
-Ganti dengan:
-
-HTML
-            <textarea id="chat-input" rows="1" placeholder="Ketik pesan..." enterkeyhint="send" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"
-              onfocus="closeStickerDrawer()" oninput="autoResizeChatInput(this)" onkeydown="handleChatInputKeydown(event)"
-              class="flex-1 border rounded-2xl px-3.5 py-2 text-[15px] leading-snug max-h-24 resize-none overflow-y-auto no-scrollbar focus:outline-none focus:border-rose-500 min-w-0"></textarea>
-
-            <button type="button" id="btn-voice-record" onclick="startVoiceRecording()" title="Kirim Voice Note" class="p-2.5 rounded-full bg-slate-700 text-rose-500 shrink-0 active:scale-90 transition-transform">
-              <i data-lucide="mic" class="w-5 h-5"></i>
-            </button>
-
-            <button type="button" id="btn-send-chat"
-              onmousedown="handleSendBtnMouseDown(event)"
-              ontouchend="handleSendBtnTouchEnd(event)"
-              onclick="handleSendBtnClick(event)"
-              style="touch-action: manipulation;"
-              title="Kirim Pesan" class="p-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 keep-white shrink-0 shadow active:scale-90 transition-transform">
-              <i data-lucide="send" class="w-5 h-5"></i>
-            </button>
-enterkeyhint="send" sekalian mengubah label tombol Enter di keyboard HP jadi tombol Kirim, sedangkan touch-action: manipulation menghilangkan jeda klik di layar sentuh.
-
-2. Update handleChatInputKeydown
-Cari:
-
-JavaScript
-    function handleChatInputKeydown(event) {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault();
-        sendChat();
-      }
-    }
-Ganti dengan:
-
-JavaScript
-    function handleChatInputKeydown(event) {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault();
-        sendChat(true);
-      }
-    }
-3. Tambah handler anti-blur + revisi sendChat()
-Cari:
-
-JavaScript
-    async function sendChat() {
-      const input = document.getElementById('chat-input');
-      const pesan = input.value.trim();
-      const fileToSend = chatAttachmentFile;
-      if (!pesan && !fileToSend) return;
-
-      const replyPayload = replyingToMessage ? { ...replyingToMessage } : null;
-      input.value = '';
-      input.style.height = '';
-      clearChatAttachment();
-      cancelReply();
-      closeStickerDrawer();
-
-      let mediaUrl = '';
-      let msgType = 'text';
-      let fileName = '';
-      let fileSize = '';
-
-      if (fileToSend) {
-        const isImg = fileToSend.type && fileToSend.type.startsWith('image/');
-        const isVid = fileToSend.type && fileToSend.type.startsWith('video/');
-        const label = isImg ? 'Mengunggah foto...' : (isVid ? 'Mengunggah video...' : `Mengunggah ${fileToSend.name}...`);
-        mediaUrl = await uploadMedia(fileToSend, !isImg, label) || '';
-        if (mediaUrl) {
-          msgType = isImg ? 'image' : (isVid ? 'video' : 'file');
-          fileName = fileToSend.name;
-          fileSize = formatFileSize(fileToSend.size);
-        }
-      }
-
-      const newRef = db.ref('chat').push();
-      await newRef.set({
-        ID: newRef.key,
-        Waktu: Date.now(),
-        Sender_ID: currentUser.ID,
-        Type: msgType,
-        Pesan: pesan,
-        Media_URL: mediaUrl,
-        File_Name: fileName,
-        File_Size: fileSize,
-        Reply_To: replyPayload
-      });
-
-      const box = document.getElementById('chat-messages');
-      box.scrollTop = box.scrollHeight;
-      const pushSummary = msgType === 'image' ? '📷 Mengirim foto' : (msgType === 'video' ? '🎬 Mengirim video' : (msgType === 'file' ? `📄 ${fileName}` : pesan));
-      triggerPartnerPush(currentUser.Nama, pushSummary);
-    }
-Ganti dengan:
-
-JavaScript
-    let lastTouchSendAt = 0;
-
-    function handleSendBtnMouseDown(e) {
-      e.preventDefault();
-    }
-
-    function handleSendBtnTouchEnd(e) {
-      const btn = e.currentTarget;
-      const touch = e.changedTouches && e.changedTouches[0];
-      if (!touch) return;
-      const rect = btn.getBoundingClientRect();
-      const inside =
-        touch.clientX >= rect.left - 8 &&
-        touch.clientX <= rect.right + 8 &&
-        touch.clientY >= rect.top - 8 &&
-        touch.clientY <= rect.bottom + 8;
-
-      if (e.cancelable) e.preventDefault();
-      if (inside) {
-        lastTouchSendAt = Date.now();
-        sendChat(document.activeElement === document.getElementById('chat-input'));
-      }
-    }
-
-    function handleSendBtnClick(e) {
-      if (Date.now() - lastTouchSendAt < 500) {
-        e.preventDefault();
-        return;
-      }
-      sendChat(document.activeElement === document.getElementById('chat-input'));
-    }
-
-    async function sendChat(keepFocus = false) {
-      const input = document.getElementById('chat-input');
-      const shouldRefocus = keepFocus || document.activeElement === input;
-      const pesan = input.value.trim();
-      const fileToSend = chatAttachmentFile;
-      if (!pesan && !fileToSend) return;
-
-      const replyPayload = replyingToMessage ? { ...replyingToMessage } : null;
-      input.value = '';
-      input.style.height = '';
-      clearChatAttachment();
-      cancelReply();
-      closeStickerDrawer();
-
-      if (shouldRefocus) {
-        input.focus({ preventScroll: true });
-      }
-
-      let mediaUrl = '';
-      let msgType = 'text';
-      let fileName = '';
-      let fileSize = '';
-
-      if (fileToSend) {
-        const isImg = fileToSend.type && fileToSend.type.startsWith('image/');
-        const isVid = fileToSend.type && fileToSend.type.startsWith('video/');
-        const label = isImg ? 'Mengunggah foto...' : (isVid ? 'Mengunggah video...' : `Mengunggah ${fileToSend.name}...`);
-        mediaUrl = await uploadMedia(fileToSend, !isImg, label) || '';
-        if (mediaUrl) {
-          msgType = isImg ? 'image' : (isVid ? 'video' : 'file');
-          fileName = fileToSend.name;
-          fileSize = formatFileSize(fileToSend.size);
-        }
-      }
-
-      const newRef = db.ref('chat').push();
-      await newRef.set({
-        ID: newRef.key,
-        Waktu: Date.now(),
-        Sender_ID: currentUser.ID,
-        Type: msgType,
-        Pesan: pesan,
-        Media_URL: mediaUrl,
-        File_Name: fileName,
-        File_Size: fileSize,
-        Reply_To: replyPayload
-      });
-
-      const box = document.getElementById('chat-messages');
-      box.scrollTop = box.scrollHeight;
-      const pushSummary = msgType === 'image' ? '📷 Mengirim foto' : (msgType === 'video' ? '🎬 Mengirim video' : (msgType === 'file' ? `📄 ${fileName}` : pesan));
-      triggerPartnerPush(currentUser.Nama, pushSummary);
-    }
-Kenapa cara ini aman di Chrome Android, Safari iOS, maupun WebView/APK:
-
-touchend + e.preventDefault() menahan browser memindahkan fokus keluar dari kolom ketik sehingga keyboard sama sekali nggak berkedip/nutup, sekaligus tetap memeriksa posisi jari supaya pesan nggak terkirim kalau jari terlanjur digeser keluar dari tombol.
-
-lastTouchSendAt mencegah pesan terkirim dua kali di WebView yang tetap memicu click setelah touchend.
-
-shouldRefocus memastikan keyboard tetap kebuka kalau tadi memang sedang mengetik, tapi tidak mendadak kebuka kalau kamu cuma kirim foto dari galeri saat keyboard lagi tertutup.
-
-Setelah selesai ganti 3 bagian itu, klik Commit changes di GitHub (nanti deploy Vercel di ourspace-ecru.vercel.app ikut ter-update). Kalau mau sekalian tombol Tambah di mode Ceklis (Tab List) atau bar emot cepat di atas input dibikin nggak nutup keyboard juga—atau mau dibantu bikinin file index.html utuh yang tinggal upload—bilang aja bro.   
-image_6efb3f.png
-
-Tombolnya malah ada dua, yg kanan kalo diklik keyboard nutup, yg kiri udah bener
-
-Itu karena tombol kirim yang lama (onclick="sendChat()") belum terhapus waktu kamu paste tombol yang baru, jadinya muncul dobel sebelahan—yang kiri itu tombol baru (sudah nahan keyboard), dan yang kanan itu tombol lama (masih bikin keyboard nutup). Tombol Enter di keyboard kamu juga sudah berubah jadi ikon kirim biru, artinya perubahan enterkeyhint="send" di <textarea> sudah benar.   
-index.html
-+ 2
-
-Cara beresinnya:
-
-Buka editor index.html di GitHub, tekan Ctrl+F, lalu cari teks onclick="sendChat()".
-
-Hapus blok tombol lama di sebelah kanan (jangan ikut menghapus tag </div> di bawahnya):
-
-HTML
-            <button type="button" id="btn-send-chat" onclick="sendChat()" title="Kirim Pesan" class="p-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 keep-white shrink-0 shadow active:scale-90 transition-transform">
-              <i data-lucide="send" class="w-5 h-5"></i>
-            </button>
-Pastikan yang tersisa tepat di bawah tombol mikrofon cuma tombol yang memakai handleSendBtnMouseDown, handleSendBtnTouchEnd, dan handleSendBtnClick.
-
-Cek ulang dengan Ctrl+F: pastikan id="btn-send-chat" dan async function sendChat masing-masing cuma ketemu 1/1, lalu klik Commit changes.   
-index.html
-
-sekarang kalo kirim stiker juga ketutup bro jadi langsung buka keyboard gitu, harusnya kaya wa atau tele, untuk kirim emot juga gitu, sama gw pengen untuk stiker dan emot lebih beragam lg bro kaya ada pencarian global gitu, serta benerin menu galeri kalo diklik tombol next prev sama x nya bug jadi putih semua
-
-File revisi lengkap ourspace-index.html sudah siap diunduh:
-
-Ikon HTML
-ourspace-index
- HTML 
-Semua perubahan sudah dibungkus dalam satu file UTUH (supaya tinggal ganti index.html di GitHub tanpa risiko tombol dobel).
-
-Yang Sudah Diperbaiki & Ditambahkan
-1. Kirim Stiker, Emot, & Pesan Bergaya WhatsApp / Telegram
-
-Penyebab sebelumnya: sendSticker() dan sendChat() langsung memanggil closeStickerDrawer(), sedangkan insertEmojiToInput() memanggil input.focus() yang otomatis memicu onfocus="closeStickerDrawer()" → panel ketutup dan keyboard HP langsung nongol.
-
-Sekarang:
-
-Tap stiker (sendSticker) tidak menutup panel stiker dan tidak memfokuskan #chat-input. Kalau habis mengetik di kotak pencarian stiker lalu tap stiker, keyboard pencarian otomatis turun sementara panel & daftar hasil tetap terbuka.
-
-Tap emot (insertEmojiToInput) di dalam panel emot tidak memfokuskan #chat-input, posisi kursor terakhir tetap disimpan, dan tersedia tombol ⌫ (backspace) di panel agar bisa hapus emot/huruf tanpa membuka keyboard.
-
-Tombol Kirim (#btn-send-chat, satu tombol bersih tanpa duplikat) ikut pintar: kalau panel stiker/emot lagi terbuka, panel tetap terbuka; kalau keyboard lagi terbuka, keyboard tetap terbuka.
-
-Ikon tombol toggle otomatis berubah antara ikon senyum (saat mengetik) dan ikon keyboard (saat panel stiker/emot terbuka), dan berpindah tab lain di navigasi bawah otomatis menutup panel.
-
-Quick emoji bar di atas kolom chat tetap aman untuk di-scroll ke samping tanpa memicu tutup-buka keyboard.
-
-2. Stiker & Emot Jauh Lebih Beragam + Pencarian Global
-
-98 stiker bergerak (Google Noto Animated Emoji) dengan fallback animasi emoji kalau ada koneksi/animasi yang gagal, terbagi dalam filter Semua, Sering, Cinta, Lucu, Ekspresi, Hewan, Reaksi, dan Pesta.
-
-333 emotikon terbagi dalam kategori Semua, Sering, Ekspresi, Cinta, Tangan, Hewan, Makanan, Alam, dan Simbol.
-
-Riwayat "Sering" otomatis tersimpan di perangkat (localStorage) untuk stiker dan emot yang paling sering dipakai.
-
-Pencarian Global satu kolom (bahasa Indonesia & Inggris, contoh: kucing, love, sayang, peluk, ngakak, nangis, makan, kopi, nikah, hujan) yang langsung mencari serentak di Stiker Bergerak, Stiker Kita (custom), dan Emotikon.
-
-Tab Stiker Kita: sekarang ada kolom opsional untuk memberi nama/tag stiker baru sebelum di-upload supaya ikut muncul di pencarian global.
-
-Tab GIF Online (GIPHY — opsional): kalau mau hasil GIF/stiker internet tanpa batas, cukup ambil API Key gratis di developers.giphy.com lalu tempel sekali di Pengaturan → Pencarian Global GIF & Stiker Online. Key tersimpan di Firebase (settings/giphy_api_key), jadi otomatis aktif untuk kalian berdua — dan hasil GIPHY juga ikut tampil di pencarian global.
-
-3. Perbaikan Bug Menu Galeri / Lightbox (Tombol Next, Prev, X Putih Semua)
-
-Penyebab: aturan CSS tema terang (termasuk tema Kucing) menimpa .bg-slate-800/80 dan .bg-slate-800/90 menjadi --bg-card (#ffffff), sementara class keep-white memaksa warna ikon/teks tetap #ffffff — hasilnya ikon putih di atas lingkaran putih.
-
-Perbaikan: tombol X, Prev, Next, dan indikator 1 / N di #lightbox sekarang memakai class khusus .lightbox-ctrl (latar gelap transparan rgba(15, 23, 42, 0.78) + border tipis putih + blur) dengan ikon SVG langsung, sehingga selalu kontras di semua tema (Gelap, Putih, Mochi, Kucing, Matcha, Lavender). Ditambah bonus swipe kiri/kanan di HP dan dukungan tombol keyboard (ArrowLeft, ArrowRight, Escape).
-
-Cara Pasang di GitHub
-Unduh file ourspace-index.html.
-
-Buka repo GitHub kamu → buka index.html → klik ikon pensil (Edit) → hapus semua isi lama → paste seluruh isi ourspace-index.html (atau replace langsung lewat upload dengan nama index.html).
-
-Commit perubahan, tunggu deploy selesai, lalu refresh paksa / tutup lalu buka lagi aplikasi di HP (kalau pakai PWA).
-
-Mau sekalian tambah fitur pencarian pesan di dalam chat atau daftar stiker custom tertentu?
-
-
-
-
-
-
-
-Gemini adalah AI dan dapat membuat kesalahan.
-
-Verifying the web code structure
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -427,7 +64,7 @@ Verifying the web code structure
       --pattern-size: 20px 20px;
       --page-pattern: none;
     }
-
+    
     [data-theme="mochi"] {
       --bg-outer: #fce7f3;
       --bg-main: #fff5f7;
@@ -541,30 +178,6 @@ Verifying the web code structure
     .text-slate-100, .text-slate-200 { color: var(--text-main) !important; }
     .text-white { color: var(--text-main) !important; }
     .keep-white, .keep-white * { color: #ffffff !important; }
-    .lightbox-ctrl {
-      background-color: rgba(15, 23, 42, 0.78) !important;
-      color: #ffffff !important;
-      border: 1px solid rgba(255, 255, 255, 0.28) !important;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-    }
-    .lightbox-ctrl:hover, .lightbox-ctrl:active {
-      background-color: rgba(15, 23, 42, 0.94) !important;
-    }
-    .lightbox-ctrl, .lightbox-ctrl * {
-      color: #ffffff !important;
-    }
-    .sticker-cat-pill-active {
-      background-color: #f43f5e !important;
-      color: #ffffff !important;
-      border-color: #f43f5e !important;
-    }
-    .sticker-item-btn {
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-soft);
-    }
-    .sticker-item-btn:active { transform: scale(0.9); }
     .text-slate-300, .text-slate-400, .text-slate-500 { color: var(--text-sub) !important; }
     input, textarea, select {
       background-color: var(--bg-input) !important;
@@ -765,17 +378,17 @@ Verifying the web code structure
             </svg>
           </div>
 
-          <div id="quick-emoji-bar" class="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            <button type="button" data-emoji="❤️" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">❤️</button>
-            <button type="button" data-emoji="🥰" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">🥰</button>
-            <button type="button" data-emoji="😘" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">😘</button>
-            <button type="button" data-emoji="🥺" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">🥺</button>
-            <button type="button" data-emoji="🤗" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">🤗</button>
-            <button type="button" data-emoji="😭" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">😭</button>
-            <button type="button" data-emoji="😂" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">😂</button>
-            <button type="button" data-emoji="🐱" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">🐱</button>
-            <button type="button" data-emoji="🐾" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">🐾</button>
-            <button type="button" data-emoji="🍡" onmousedown="event.preventDefault()" ontouchstart="trackQuickEmojiTouch(event)" ontouchend="handleQuickEmojiTouchEnd(event, this)" onclick="handleQuickEmojiClick(event, this)" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">🍡</button>
+          <div class="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="insertEmojiToInput('❤️')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">❤️</button>
+            <button type="button" onclick="insertEmojiToInput('🥰')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">🥰</button>
+            <button type="button" onclick="insertEmojiToInput('😘')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">😘</button>
+            <button type="button" onclick="insertEmojiToInput('🥺')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">🥺</button>
+            <button type="button" onclick="insertEmojiToInput('🤗')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">🤗</button>
+            <button type="button" onclick="insertEmojiToInput('😭')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">😭</button>
+            <button type="button" onclick="insertEmojiToInput('😂')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">😂</button>
+            <button type="button" onclick="insertEmojiToInput('🐱')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">🐱</button>
+            <button type="button" onclick="insertEmojiToInput('🐾')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">🐾</button>
+            <button type="button" onclick="insertEmojiToInput('🍡')" class="px-2 py-0.5 bg-slate-700 rounded-full text-sm shrink-0 active:scale-90 transition-transform">🍡</button>
           </div>
         </div>
 
@@ -818,7 +431,7 @@ Verifying the web code structure
         <!-- Chat Input Bar (Stiker + Kamera + File + Textarea Anti-Autofill + Mic VN + Kirim) -->
         <div id="chat-input-bar" class="w-full px-2 sm:px-5 md:px-8 py-2 bg-slate-800 border-t border-slate-700 shrink-0 relative z-10">
           <div class="w-full flex items-end gap-1.5">
-            <button type="button" onmousedown="event.preventDefault()" onclick="toggleStickerDrawer()" id="btn-sticker-toggle" title="Emot, Stiker & GIF" class="p-2 rounded-full bg-slate-700 text-amber-500 shrink-0 active:scale-90 transition-transform" style="touch-action: manipulation;">
+            <button type="button" onclick="toggleStickerDrawer()" id="btn-sticker-toggle" title="Emot & Stiker Bergerak" class="p-2 rounded-full bg-slate-700 text-amber-500 shrink-0">
               <i data-lucide="smile-plus" class="w-5 h-5"></i>
             </button>
 
@@ -833,7 +446,7 @@ Verifying the web code structure
             </label>
 
             <textarea id="chat-input" rows="1" placeholder="Ketik pesan..." enterkeyhint="send" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"
-              onfocus="closeStickerDrawer()" oninput="autoResizeChatInput(this); saveChatCursorPos(this)" onclick="saveChatCursorPos(this)" onkeyup="saveChatCursorPos(this)" onblur="saveChatCursorPos(this)" onkeydown="handleChatInputKeydown(event)"
+              onfocus="closeStickerDrawer()" oninput="autoResizeChatInput(this)" onkeydown="handleChatInputKeydown(event)"
               class="flex-1 border rounded-2xl px-3.5 py-2 text-[15px] leading-snug max-h-24 resize-none overflow-y-auto no-scrollbar focus:outline-none focus:border-rose-500 min-w-0"></textarea>
 
             <button type="button" id="btn-voice-record" onclick="startVoiceRecording()" title="Kirim Voice Note" class="p-2.5 rounded-full bg-slate-700 text-rose-500 shrink-0 active:scale-90 transition-transform">
@@ -848,66 +461,32 @@ Verifying the web code structure
               title="Kirim Pesan" class="p-2.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 keep-white shrink-0 shadow active:scale-90 transition-transform">
               <i data-lucide="send" class="w-5 h-5"></i>
             </button>
+            
           </div>
         </div>
 
-        <!-- EMOJI, ANIMATED STICKER & GLOBAL SEARCH DRAWER (Gaya WA / Tele) -->
-        <div id="sticker-drawer" class="hidden w-full border-t px-2.5 sm:px-5 md:px-8 pt-2 pb-2.5 shrink-0 relative z-20 h-[310px] max-h-[48dvh] flex flex-col gap-1.5">
-          <!-- Global Search Row -->
-          <div class="flex items-center gap-1.5 shrink-0">
-            <div class="relative flex-1 min-w-0">
-              <svg class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input id="sticker-search-input" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false"
-                placeholder="Cari stiker, emot, GIF (mis: kucing, love, lucu)..."
-                oninput="handleGlobalStickerSearch(this.value)"
-                class="w-full border rounded-full pl-8 pr-7 py-1.5 text-xs focus:outline-none focus:border-rose-500" />
-              <button type="button" id="sticker-search-clear" onclick="clearGlobalStickerSearch()" title="Hapus pencarian"
-                class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-600/60 text-slate-200 flex items-center justify-center text-[10px] leading-none">×</button>
+        <!-- EMOJI & ANIMATED STICKER DRAWER -->
+        <div id="sticker-drawer" class="hidden w-full border-t px-3 sm:px-5 md:px-8 py-3 shrink-0 relative z-20 max-h-64 flex flex-col">
+          <div class="flex items-center justify-between gap-2 mb-2.5 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="switchStickerTab('animated')" id="stab-animated" class="px-3 py-1 rounded-full text-xs font-semibold bg-rose-500 keep-white">Stiker Bergerak</button>
+              <button type="button" onclick="switchStickerTab('emoji')" id="stab-emoji" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-700 text-slate-300">Emotikon</button>
+              <button type="button" onclick="switchStickerTab('custom')" id="stab-custom" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-700 text-slate-300">Stiker Kita</button>
             </div>
-            <button type="button" onmousedown="event.preventDefault()" onclick="closeStickerDrawer()" title="Tutup Panel" class="p-1.5 rounded-full bg-slate-700 text-slate-400 shrink-0 active:scale-90 transition-transform">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-            </button>
-          </div>
-
-          <!-- Main Tabs + Backspace / Upload -->
-          <div class="flex items-center justify-between gap-1.5 shrink-0">
-            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
-              <button type="button" onmousedown="event.preventDefault()" onclick="switchStickerTab('animated')" id="stab-animated" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500 keep-white shrink-0">Stiker</button>
-              <button type="button" onmousedown="event.preventDefault()" onclick="switchStickerTab('emoji')" id="stab-emoji" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-700 text-slate-300 shrink-0">Emot</button>
-              <button type="button" onmousedown="event.preventDefault()" onclick="switchStickerTab('custom')" id="stab-custom" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-700 text-slate-300 shrink-0">Kita</button>
-              <button type="button" onmousedown="event.preventDefault()" onclick="switchStickerTab('gif')" id="stab-gif" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-700 text-slate-300 shrink-0">GIF Online</button>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" id="btn-emoji-backspace" onmousedown="event.preventDefault()" onclick="backspaceChatInput()" title="Hapus 1 karakter"
-                class="hidden px-2 py-1 rounded-full bg-slate-700 text-slate-300 text-xs font-bold active:scale-90 transition-transform" style="touch-action: manipulation;">⌫</button>
-              <label title="Upload GIF/Stiker Custom" class="px-2 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-500 text-[11px] font-semibold cursor-pointer flex items-center gap-1 active:scale-95 transition-transform">
-                <span>+</span><span class="hidden sm:inline">Upload</span>
+            <div class="flex items-center gap-1.5">
+              <label class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-500 text-[11px] font-semibold cursor-pointer flex items-center gap-1">
+                <i data-lucide="plus" class="w-3 h-3"></i> Tambah GIF/Stiker
                 <input type="file" accept="image/gif,image/webp,image/png,image/jpeg" class="hidden" onchange="uploadCustomSticker(event)" />
               </label>
+              <button type="button" onclick="closeStickerDrawer()" class="p-1 text-slate-400">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
             </div>
           </div>
 
-          <!-- Category Filter Chips (Stiker & Emot) -->
-          <div id="sticker-cat-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 pb-0.5"></div>
-          <div id="emoji-cat-bar" class="hidden flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 pb-0.5"></div>
-          <div id="custom-upload-meta" class="hidden flex items-center gap-1.5 shrink-0">
-            <input id="custom-sticker-label" type="text" autocomplete="off" placeholder="Nama/tag stiker baru sebelum upload (opsional)..."
-              class="flex-1 border rounded-lg px-2.5 py-1 text-[11px] focus:outline-none focus:border-emerald-500 min-w-0" />
-          </div>
-          <div id="gif-mode-bar" class="hidden flex items-center justify-between gap-1.5 shrink-0">
-            <div class="flex items-center gap-1">
-              <button type="button" id="gmode-stickers" onmousedown="event.preventDefault()" onclick="setGiphyMode('stickers')" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-slate-600 sticker-cat-pill-active">Stiker GIF</button>
-              <button type="button" id="gmode-gifs" onmousedown="event.preventDefault()" onclick="setGiphyMode('gifs')" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-slate-600 bg-slate-700 text-slate-300">GIF Animasi</button>
-            </div>
-            <span class="text-[10px] text-slate-400">Powered by GIPHY</span>
-          </div>
-
-          <!-- Panels -->
-          <div id="sticker-panel-animated" class="flex-1 min-h-0 overflow-y-auto no-scrollbar grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 content-start py-0.5"></div>
-          <div id="sticker-panel-emoji" class="hidden flex-1 min-h-0 overflow-y-auto no-scrollbar grid grid-cols-8 sm:grid-cols-10 md:grid-cols-12 gap-1 content-start py-0.5"></div>
-          <div id="sticker-panel-custom" class="hidden flex-1 min-h-0 overflow-y-auto no-scrollbar grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 content-start py-0.5"></div>
-          <div id="sticker-panel-gif" class="hidden flex-1 min-h-0 overflow-y-auto no-scrollbar grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 content-start py-0.5"></div>
-          <div id="sticker-panel-search" class="hidden flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 py-0.5"></div>
+          <div id="sticker-panel-animated" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5 overflow-y-auto no-scrollbar py-1"></div>
+          <div id="sticker-panel-emoji" class="hidden grid grid-cols-8 sm:grid-cols-10 md:grid-cols-12 gap-1.5 overflow-y-auto no-scrollbar py-1"></div>
+          <div id="sticker-panel-custom" class="hidden grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5 overflow-y-auto no-scrollbar py-1"></div>
         </div>
       </section>
 
@@ -1451,21 +1030,6 @@ Verifying the web code structure
             <p id="notif-status-text" class="text-[11px] text-slate-400 text-center">Status: Memeriksa perangkat...</p>
           </div>
 
-          <!-- CARD: PENCARIAN GLOBAL GIF & STIKER ONLINE -->
-          <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-2.5">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-rose-500 flex items-center gap-1.5">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Pencarian Global GIF & Stiker Online
-            </h4>
-            <p class="text-[11px] text-slate-400 leading-relaxed">
-              Stiker bergerak & ratusan emot lokal sudah aktif otomatis tanpa setup. Kalau mau cari GIF/stiker internet tanpa batas (GIPHY), tempel API Key gratis dari <span class="font-semibold">developers.giphy.com</span> di bawah ini (otomatis berlaku untuk kalian berdua).
-            </p>
-            <div class="flex gap-2 items-center">
-              <input id="settings-giphy-key" type="text" autocomplete="off" placeholder="Tempel GIPHY API Key (opsional)..." class="flex-1 border rounded-xl px-3 py-2 text-xs min-w-0" />
-              <button type="button" onclick="saveGiphyApiKey()" class="bg-rose-500 hover:bg-rose-600 keep-white text-xs font-semibold px-3.5 py-2 rounded-xl shrink-0">Simpan</button>
-            </div>
-            <p id="settings-giphy-status" class="text-[10px] text-slate-400"></p>
-          </div>
-
           <!-- CARD: WALLPAPER RUANG CHAT -->
           <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-2.5">
             <h4 class="text-xs font-bold uppercase tracking-wider text-rose-500 flex items-center gap-1.5">
@@ -1598,20 +1162,20 @@ Verifying the web code structure
     </div>
 
     <!-- LIGHTBOX PREVIEW GAMBAR & VIDEO SLIDE -->
-    <div id="lightbox" onclick="if(event.target===this) closeLightbox()" ontouchstart="handleLightboxTouchStart(event)" ontouchend="handleLightboxTouchEnd(event)" class="hidden fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
-      <button type="button" aria-label="Tutup" onclick="event.stopPropagation(); closeLightbox()" class="lightbox-ctrl absolute top-5 right-5 z-20 w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-transform">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    <div id="lightbox" onclick="if(event.target===this) closeLightbox()" class="hidden fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
+      <button onclick="closeLightbox()" class="absolute top-5 right-5 z-10 w-9 h-9 rounded-full bg-slate-800/90 keep-white flex items-center justify-center">
+        <i data-lucide="x" class="w-5 h-5"></i>
       </button>
-      <div id="lightbox-counter" class="lightbox-ctrl hidden absolute top-6 left-1/2 -translate-x-1/2 z-20 text-xs font-semibold px-3.5 py-1 rounded-full">
+      <div id="lightbox-counter" class="hidden absolute top-6 left-1/2 -translate-x-1/2 z-10 bg-slate-800/90 keep-white text-xs font-semibold px-3 py-1 rounded-full">
         1 / 1
       </div>
-      <button type="button" id="lightbox-prev" aria-label="Sebelumnya" onclick="event.stopPropagation(); stepLightbox(-1)" class="lightbox-ctrl hidden absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full flex items-center justify-center active:scale-90 transition-transform">
-        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      <button id="lightbox-prev" onclick="stepLightbox(-1)" class="hidden absolute left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-slate-800/80 keep-white flex items-center justify-center">
+        <i data-lucide="chevron-left" class="w-6 h-6"></i>
       </button>
-      <img id="lightbox-img" src="" class="max-w-full max-h-[85dvh] rounded-xl object-contain select-none relative z-10" />
-      <video id="lightbox-video" src="" controls playsinline class="hidden max-w-full max-h-[85dvh] rounded-xl bg-black relative z-10"></video>
-      <button type="button" id="lightbox-next" aria-label="Berikutnya" onclick="event.stopPropagation(); stepLightbox(1)" class="lightbox-ctrl hidden absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full flex items-center justify-center active:scale-90 transition-transform">
-        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+      <img id="lightbox-img" src="" class="max-w-full max-h-[85dvh] rounded-xl object-contain select-none" />
+      <video id="lightbox-video" src="" controls playsinline class="hidden max-w-full max-h-[85dvh] rounded-xl bg-black"></video>
+      <button id="lightbox-next" onclick="stepLightbox(1)" class="hidden absolute right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-slate-800/80 keep-white flex items-center justify-center">
+        <i data-lucide="chevron-right" class="w-6 h-6"></i>
       </button>
     </div>
 
@@ -1637,697 +1201,27 @@ Verifying the web code structure
     };
 
     const ANIMATED_STICKERS = [
-  {
-    "label": "Love Berdetak",
-    "cat": "cinta",
-    "kw": "love hati sayang jantung kangen romantis heart red",
-    "fallback": "❤️",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2764_fe0f/512.gif"
-  },
-  {
-    "label": "Hati Berkilau",
-    "cat": "cinta",
-    "kw": "love sparkle kilau sayang cinta heart pink",
-    "fallback": "💖",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f496/512.gif"
-  },
-  {
-    "label": "Terpanah Cinta",
-    "cat": "cinta",
-    "kw": "love cupid panah cinta sayang heart arrow",
-    "fallback": "💘",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f498/512.gif"
-  },
-  {
-    "label": "Kado Cinta",
-    "cat": "cinta",
-    "kw": "gift kado love hati hadiah pita sayang",
-    "fallback": "💝",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f49d/512.gif"
-  },
-  {
-    "label": "Deg-degan",
-    "cat": "cinta",
-    "kw": "heartbeat degdegan cinta berdebar sayang love",
-    "fallback": "💓",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f493/512.gif"
-  },
-  {
-    "label": "Saling Sayang",
-    "cat": "cinta",
-    "kw": "revolving hearts cinta berdua sayang couple love",
-    "fallback": "💞",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f49e/512.gif"
-  },
-  {
-    "label": "Cinta Membara",
-    "cat": "cinta",
-    "kw": "fire heart cinta membara sayang banget hot love",
-    "fallback": "❤️‍🔥",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2764_fe0f_200d_1f525/512.gif"
-  },
-  {
-    "label": "Hati Seru",
-    "cat": "cinta",
-    "kw": "heart love sayang cinta tanda seru",
-    "fallback": "❣️",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2763_fe0f/512.gif"
-  },
-  {
-    "label": "Cium Sayang",
-    "cat": "cinta",
-    "kw": "kiss cium muah kecup sayang love",
-    "fallback": "😘",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f618/512.gif"
-  },
-  {
-    "label": "Cium Manis",
-    "cat": "cinta",
-    "kw": "kiss cium kecup lucu imut",
-    "fallback": "😗",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f617/512.gif"
-  },
-  {
-    "label": "Cium Senyum",
-    "cat": "cinta",
-    "kw": "kiss cium senyum manis malu",
-    "fallback": "😙",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f619/512.gif"
-  },
-  {
-    "label": "Cium Merem",
-    "cat": "cinta",
-    "kw": "kiss cium merem malu blush sayang",
-    "fallback": "😚",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f61a/512.gif"
-  },
-  {
-    "label": "Jatuh Cinta",
-    "cat": "cinta",
-    "kw": "love jatuh cinta sayang gemas blush hearts",
-    "fallback": "🥰",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f970/512.gif"
-  },
-  {
-    "label": "Mata Hati",
-    "cat": "cinta",
-    "kw": "love heart eyes suka banget naksir jatuh cinta",
-    "fallback": "😍",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f60d/512.gif"
-  },
-  {
-    "label": "Peluk Hangat",
-    "cat": "cinta",
-    "kw": "hug peluk hangat kangen sayang cuddle",
-    "fallback": "🤗",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f917/512.gif"
-  },
-  {
-    "label": "Love Tangan",
-    "cat": "cinta",
-    "kw": "heart hands cinta tangan sayang saranghae",
-    "fallback": "🫶",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1faf6/512.gif"
-  },
-  {
-    "label": "Kecup Bibir",
-    "cat": "cinta",
-    "kw": "kiss lips bibir kecup cium sayang",
-    "fallback": "💋",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f48b/512.gif"
-  },
-  {
-    "label": "Mawar Cinta",
-    "cat": "cinta",
-    "kw": "rose bunga mawar romantis cinta flower",
-    "fallback": "🌹",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f339/512.gif"
-  },
-  {
-    "label": "Buket Bunga",
-    "cat": "cinta",
-    "kw": "bouquet bunga buket hadiah kado cinta",
-    "fallback": "💐",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f490/512.gif"
-  },
-  {
-    "label": "Cincin Nikah",
-    "cat": "cinta",
-    "kw": "ring cincin nikah lamaran wedding love",
-    "fallback": "💍",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f48d/512.gif"
-  },
-  {
-    "label": "Ngakak",
-    "cat": "lucu",
-    "kw": "laugh ngakak ketawa lucu kocak haha funny lol",
-    "fallback": "😂",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f602/512.gif"
-  },
-  {
-    "label": "Ngakak Guling",
-    "cat": "lucu",
-    "kw": "rofl ngakak guling ketawa parah kocak haha",
-    "fallback": "🤣",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f923/512.gif"
-  },
-  {
-    "label": "Nyengir Lebar",
-    "cat": "lucu",
-    "kw": "grin nyengir senang bahagia ceria senyum",
-    "fallback": "😁",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f601/512.gif"
-  },
-  {
-    "label": "Ketawa Ceria",
-    "cat": "lucu",
-    "kw": "happy senang ketawa ceria senyum smile",
-    "fallback": "😄",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f604/512.gif"
-  },
-  {
-    "label": "Senyum Manis",
-    "cat": "lucu",
-    "kw": "blush senyum malu manis ramah smile",
-    "fallback": "😊",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f60a/512.gif"
-  },
-  {
-    "label": "Malu-malu",
-    "cat": "lucu",
-    "kw": "shy malu blush senyum imut manis",
-    "fallback": "☺️",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/263a_fe0f/512.gif"
-  },
-  {
-    "label": "Kedip Mata",
-    "cat": "lucu",
-    "kw": "wink kedip genit bercanda goda",
-    "fallback": "😉",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f609/512.gif"
-  },
-  {
-    "label": "Enak Banget",
-    "cat": "lucu",
-    "kw": "yum enak lezat lapar makan lidah food",
-    "fallback": "😋",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f60b/512.gif"
-  },
-  {
-    "label": "Melet Iseng",
-    "cat": "lucu",
-    "kw": "tongue melet iseng lucu bercanda playful",
-    "fallback": "😜",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f61c/512.gif"
-  },
-  {
-    "label": "Gila Lucu",
-    "cat": "lucu",
-    "kw": "crazy gila kocak konyol lucu wacky",
-    "fallback": "🤪",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f92a/512.gif"
-  },
-  {
-    "label": "Keren Abis",
-    "cat": "lucu",
-    "kw": "cool keren kece kacamata santai mantap",
-    "fallback": "😎",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f60e/512.gif"
-  },
-  {
-    "label": "Mata Bintang",
-    "cat": "lucu",
-    "kw": "star eyes kagum takjub wow keren",
-    "fallback": "🤩",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f929/512.gif"
-  },
-  {
-    "label": "Pesta Seru",
-    "cat": "lucu",
-    "kw": "party pesta ultah selamat hooray",
-    "fallback": "🥳",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f973/512.gif"
-  },
-  {
-    "label": "Tutup Mulut",
-    "cat": "lucu",
-    "kw": "giggle ketawa kecil malu ups rahasia",
-    "fallback": "🤭",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f92d/512.gif"
-  },
-  {
-    "label": "Ssst Rahasia",
-    "cat": "lucu",
-    "kw": "shh diam rahasia sst tenang",
-    "fallback": "🤫",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f92b/512.gif"
-  },
-  {
-    "label": "Ngintip Malu",
-    "cat": "lucu",
-    "kw": "peek ngintip malu takut lucu",
-    "fallback": "🫣",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1fae3/512.gif"
-  },
-  {
-    "label": "Meleleh",
-    "cat": "lucu",
-    "kw": "melt meleleh malu panas capek gemas",
-    "fallback": "🫠",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1fae0/512.gif"
-  },
-  {
-    "label": "Si Pintar",
-    "cat": "lucu",
-    "kw": "nerd pintar kacamata belajar kutubuku",
-    "fallback": "🤓",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f913/512.gif"
-  },
-  {
-    "label": "Badut Kocak",
-    "cat": "lucu",
-    "kw": "clown badut lawak kocak bodoh",
-    "fallback": "🤡",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f921/512.gif"
-  },
-  {
-    "label": "Memohon Gemas",
-    "cat": "sedih",
-    "kw": "pleading puppy eyes mohon gemas please kangen sedih",
-    "fallback": "🥺",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f97a/512.gif"
-  },
-  {
-    "label": "Terharu",
-    "cat": "sedih",
-    "kw": "holding back tears terharu sedih senang imut",
-    "fallback": "🥹",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f979/512.gif"
-  },
-  {
-    "label": "Nangis Kenceng",
-    "cat": "sedih",
-    "kw": "cry nangis sedih banget kecewa air mata sob",
-    "fallback": "😭",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f62d/512.gif"
-  },
-  {
-    "label": "Sedih Nangis",
-    "cat": "sedih",
-    "kw": "sad cry sedih nangis mewek galau",
-    "fallback": "😢",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f622/512.gif"
-  },
-  {
-    "label": "Murung",
-    "cat": "sedih",
-    "kw": "sad murung kecewa maaf sedih galau",
-    "fallback": "😔",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f614/512.gif"
-  },
-  {
-    "label": "Kecewa",
-    "cat": "sedih",
-    "kw": "disappointed kecewa sedih lesu maaf",
-    "fallback": "😞",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f61e/512.gif"
-  },
-  {
-    "label": "Lelah Parah",
-    "cat": "sedih",
-    "kw": "weary capek lelah pusing malas berat",
-    "fallback": "😩",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f629/512.gif"
-  },
-  {
-    "label": "Capek Banget",
-    "cat": "sedih",
-    "kw": "tired capek nangis lelah stress",
-    "fallback": "😫",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f62b/512.gif"
-  },
-  {
-    "label": "Ngambek",
-    "cat": "sedih",
-    "kw": "huff ngambek kesel marah cemberut",
-    "fallback": "😤",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f624/512.gif"
-  },
-  {
-    "label": "Marah Merah",
-    "cat": "sedih",
-    "kw": "angry marah kesal emosi bete rage",
-    "fallback": "😡",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f621/512.gif"
-  },
-  {
-    "label": "Marah Besar",
-    "cat": "sedih",
-    "kw": "rage marah banget kesal emosi",
-    "fallback": "🤬",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f92c/512.gif"
-  },
-  {
-    "label": "Kaget Syok",
-    "cat": "sedih",
-    "kw": "scream kaget syok takut omg shock",
-    "fallback": "😱",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f631/512.gif"
-  },
-  {
-    "label": "Kaget Malu",
-    "cat": "sedih",
-    "kw": "flushed malu kaget melongo blush",
-    "fallback": "😳",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f633/512.gif"
-  },
-  {
-    "label": "Pecah Kepala",
-    "cat": "sedih",
-    "kw": "mind blown kaget takjub pusing wow",
-    "fallback": "🤯",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f92f/512.gif"
-  },
-  {
-    "label": "Mikir Dulu",
-    "cat": "sedih",
-    "kw": "think mikir bingung penasaran hmm",
-    "fallback": "🤔",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f914/512.gif"
-  },
-  {
-    "label": "Muter Mata",
-    "cat": "sedih",
-    "kw": "eyeroll males bete bosan terserah",
-    "fallback": "🙄",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f644/512.gif"
-  },
-  {
-    "label": "Cengir Salah",
-    "cat": "sedih",
-    "kw": "grimace canggung waduh aduh degdegan",
-    "fallback": "😬",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f62c/512.gif"
-  },
-  {
-    "label": "Ngantuk Tidur",
-    "cat": "sedih",
-    "kw": "sleep tidur ngantuk zzz bobo malam",
-    "fallback": "😴",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f634/512.gif"
-  },
-  {
-    "label": "Menguap",
-    "cat": "sedih",
-    "kw": "yawn menguap ngantuk bosan capek",
-    "fallback": "🥱",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f971/512.gif"
-  },
-  {
-    "label": "Sakit Demam",
-    "cat": "sedih",
-    "kw": "sick sakit demam meriang tidak enak badan",
-    "fallback": "🤒",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f912/512.gif"
-  },
-  {
-    "label": "Pilek Bersin",
-    "cat": "sedih",
-    "kw": "sneeze pilek flu bersin sakit tisu",
-    "fallback": "🤧",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f927/512.gif"
-  },
-  {
-    "label": "Mual",
-    "cat": "sedih",
-    "kw": "sick mual eneg muntah sakit",
-    "fallback": "🤢",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f922/512.gif"
-  },
-  {
-    "label": "Kedinginan",
-    "cat": "sedih",
-    "kw": "cold dingin beku menggigil es",
-    "fallback": "🥶",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f976/512.gif"
-  },
-  {
-    "label": "Kepanasan",
-    "cat": "sedih",
-    "kw": "hot panas gerah keringat",
-    "fallback": "🥵",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f975/512.gif"
-  },
-  {
-    "label": "Ngiler",
-    "cat": "sedih",
-    "kw": "drool ngiler pengen makan enak lapar",
-    "fallback": "🤤",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f924/512.gif"
-  },
-  {
-    "label": "Kucing Senyum",
-    "cat": "hewan",
-    "kw": "cat kucing senyum meong lucu imut",
-    "fallback": "😺",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f63a/512.gif"
-  },
-  {
-    "label": "Kucing Ceria",
-    "cat": "hewan",
-    "kw": "cat kucing ketawa ceria senang meong",
-    "fallback": "😸",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f638/512.gif"
-  },
-  {
-    "label": "Kucing Ngakak",
-    "cat": "hewan",
-    "kw": "cat kucing ngakak lucu ketawa nangis",
-    "fallback": "😹",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f639/512.gif"
-  },
-  {
-    "label": "Kucing Cinta",
-    "cat": "hewan",
-    "kw": "cat kucing cinta sayang love mata hati",
-    "fallback": "😻",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f63b/512.gif"
-  },
-  {
-    "label": "Kucing Smirk",
-    "cat": "hewan",
-    "kw": "cat kucing sombong iseng nyengir",
-    "fallback": "😼",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f63c/512.gif"
-  },
-  {
-    "label": "Kucing Cium",
-    "cat": "hewan",
-    "kw": "cat kucing cium kecup muah sayang",
-    "fallback": "😽",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f63d/512.gif"
-  },
-  {
-    "label": "Kucing Kaget",
-    "cat": "hewan",
-    "kw": "cat kucing kaget syok omg takut",
-    "fallback": "🙀",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f640/512.gif"
-  },
-  {
-    "label": "Kucing Sedih",
-    "cat": "hewan",
-    "kw": "cat kucing nangis sedih mewek kasihan",
-    "fallback": "😿",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f63f/512.gif"
-  },
-  {
-    "label": "Kucing Ngambek",
-    "cat": "hewan",
-    "kw": "cat kucing marah ngambek cemberut",
-    "fallback": "😾",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f63e/512.gif"
-  },
-  {
-    "label": "Anjing Lucu",
-    "cat": "hewan",
-    "kw": "dog anjing puppy lucu imut guk",
-    "fallback": "🐶",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f436/512.gif"
-  },
-  {
-    "label": "Beruang Imut",
-    "cat": "hewan",
-    "kw": "bear beruang lucu teddy peluk imut",
-    "fallback": "🐻",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f43b/512.gif"
-  },
-  {
-    "label": "Panda Gemas",
-    "cat": "hewan",
-    "kw": "panda lucu gemas imut hewan",
-    "fallback": "🐼",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f43c/512.gif"
-  },
-  {
-    "label": "Kelinci Imut",
-    "cat": "hewan",
-    "kw": "rabbit kelinci bunny lucu imut",
-    "fallback": "🐰",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f430/512.gif"
-  },
-  {
-    "label": "Kupu-kupu",
-    "cat": "hewan",
-    "kw": "butterfly kupu cantik terbang aesthetic",
-    "fallback": "🦋",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f98b/512.gif"
-  },
-  {
-    "label": "Mantap Jempol",
-    "cat": "reaksi",
-    "kw": "thumbs up ok mantap sip bagus setuju like",
-    "fallback": "👍",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f44d/512.gif"
-  },
-  {
-    "label": "Tidak Setuju",
-    "cat": "reaksi",
-    "kw": "thumbs down jelek tidak suka gagal no",
-    "fallback": "👎",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f44e/512.gif"
-  },
-  {
-    "label": "Tepuk Tangan",
-    "cat": "reaksi",
-    "kw": "clap tepuk tangan hebat keren selamat bravo",
-    "fallback": "👏",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f44f/512.gif"
-  },
-  {
-    "label": "Makasih / Maaf",
-    "cat": "reaksi",
-    "kw": "pray maaf makasih tolong doa terima kasih thanks",
-    "fallback": "🙏",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f64f/512.gif"
-  },
-  {
-    "label": "Siap Bos",
-    "cat": "reaksi",
-    "kw": "salute siap laksanakan hormat ok bos",
-    "fallback": "🫡",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1fae1/512.gif"
-  },
-  {
-    "label": "Peace Damai",
-    "cat": "reaksi",
-    "kw": "peace damai dua jari foto keren",
-    "fallback": "✌️",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/270c_fe0f/512.gif"
-  },
-  {
-    "label": "Semangat Kuat",
-    "cat": "reaksi",
-    "kw": "strong semangat kuat otot gas bisa",
-    "fallback": "💪",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f4aa/512.gif"
-  },
-  {
-    "label": "Pesta Confetti",
-    "cat": "pesta",
-    "kw": "party pesta selamat ultah hore confetti",
-    "fallback": "🎉",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/512.gif"
-  },
-  {
-    "label": "Hore Meriah",
-    "cat": "pesta",
-    "kw": "confetti pesta hore selamat meriah",
-    "fallback": "🎊",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f38a/512.gif"
-  },
-  {
-    "label": "Semangat Api",
-    "cat": "pesta",
-    "kw": "fire api panas keren mantap lit gas",
-    "fallback": "🔥",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif"
-  },
-  {
-    "label": "Berkilau",
-    "cat": "pesta",
-    "kw": "sparkle kilau cantik aesthetic bersinar magic",
-    "fallback": "✨",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2728/512.gif"
-  },
-  {
-    "label": "Bintang",
-    "cat": "pesta",
-    "kw": "star bintang keren top bagus juara",
-    "fallback": "⭐",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2b50/512.gif"
-  },
-  {
-    "label": "Seratus Persen",
-    "cat": "pesta",
-    "kw": "100 seratus sempurna mantap bener banget",
-    "fallback": "💯",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f4af/512.gif"
-  },
-  {
-    "label": "Kue Ultah",
-    "cat": "pesta",
-    "kw": "cake kue ulang tahun ultah birthday pesta",
-    "fallback": "🎂",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f382/512.gif"
-  },
-  {
-    "label": "Kado Hadiah",
-    "cat": "pesta",
-    "kw": "gift kado hadiah kejutan surprise ultah",
-    "fallback": "🎁",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f381/512.gif"
-  },
-  {
-    "label": "Ngopi Santai",
-    "cat": "pesta",
-    "kw": "coffee kopi ngopi pagi santai kafe",
-    "fallback": "☕",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2615/512.gif"
-  },
-  {
-    "label": "Pagi Cerah",
-    "cat": "pesta",
-    "kw": "sun matahari pagi cerah semangat panas",
-    "fallback": "☀️",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2600_fe0f/512.gif"
-  },
-  {
-    "label": "Selamat Malam",
-    "cat": "pesta",
-    "kw": "moon bulan malam tidur bobo good night",
-    "fallback": "🌙",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f319/512.gif"
-  },
-  {
-    "label": "Hujan",
-    "cat": "pesta",
-    "kw": "rain hujan payung dingin basah",
-    "fallback": "☔",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2614/512.gif"
-  },
-  {
-    "label": "Kilat Cepat",
-    "cat": "pesta",
-    "kw": "lightning petir kilat cepat energi listrik",
-    "fallback": "⚡",
-    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/26a1/512.gif"
-  }
-];
+      { label: 'Love Berdetak', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/2764_fe0f/512.gif', fallback: '❤️' },
+      { label: 'Cium Sayang', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f618/512.gif', fallback: '😘' },
+      { label: 'Jatuh Cinta', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f970/512.gif', fallback: '🥰' },
+      { label: 'Peluk Hangat', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f917/512.gif', fallback: '🤗' },
+      { label: 'Memohon Gemas', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f97a/512.gif', fallback: '🥺' },
+      { label: 'Nangis Kenceng', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f62d/512.gif', fallback: '😭' },
+      { label: 'Ngakak', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f602/512.gif', fallback: '😂' },
+      { label: 'Hati Berkilau', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f496/512.gif', fallback: '💖' },
+      { label: 'Mata Bintang', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f929/512.gif', fallback: '🤩' },
+      { label: 'Pesta', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/512.gif', fallback: '🎉' },
+      { label: 'Semangat Api', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif', fallback: '🔥' },
+      { label: 'Ngantuk', url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f634/512.gif', fallback: '😴' }
+    ];
 
-    const EMOJI_CATALOG = [{"e": "😀", "c": "ekspresi", "k": "senang senyum smile happy ceria"}, {"e": "😃", "c": "ekspresi", "k": "senang gembira smile happy"}, {"e": "😄", "c": "ekspresi", "k": "ketawa senang ceria happy laugh"}, {"e": "😁", "c": "ekspresi", "k": "nyengir grin senang bahagia"}, {"e": "😆", "c": "ekspresi", "k": "ngakak ketawa lucu xd"}, {"e": "😅", "c": "ekspresi", "k": "keringat ketawa canggung aduh"}, {"e": "🤣", "c": "ekspresi", "k": "ngakak guling rofl kocak parah"}, {"e": "😂", "c": "ekspresi", "k": "ngakak ketawa nangis lucu haha"}, {"e": "🙂", "c": "ekspresi", "k": "senyum tipis ok baik"}, {"e": "🙃", "c": "ekspresi", "k": "terbalik sarkas lucu bingung"}, {"e": "😉", "c": "ekspresi", "k": "kedip wink goda bercanda"}, {"e": "😊", "c": "ekspresi", "k": "senyum manis malu blush"}, {"e": "😇", "c": "ekspresi", "k": "malaikat baik polos suci"}, {"e": "🥰", "c": "ekspresi", "k": "jatuh cinta sayang gemas blush"}, {"e": "😍", "c": "ekspresi", "k": "mata hati suka banget love"}, {"e": "🤩", "c": "ekspresi", "k": "bintang kagum takjub wow"}, {"e": "😘", "c": "ekspresi", "k": "cium muah kecup sayang kiss"}, {"e": "😗", "c": "ekspresi", "k": "cium kecup manis"}, {"e": "☺️", "c": "ekspresi", "k": "malu senyum manis blush"}, {"e": "😚", "c": "ekspresi", "k": "cium merem malu"}, {"e": "😙", "c": "ekspresi", "k": "cium senyum"}, {"e": "🥲", "c": "ekspresi", "k": "senyum sedih terharu ikhlas"}, {"e": "😋", "c": "ekspresi", "k": "enak lezat makan lapar yum"}, {"e": "😛", "c": "ekspresi", "k": "melet iseng lucu"}, {"e": "😜", "c": "ekspresi", "k": "melet kedip iseng bercanda"}, {"e": "🤪", "c": "ekspresi", "k": "gila konyol kocak"}, {"e": "😝", "c": "ekspresi", "k": "melet merem bercanda"}, {"e": "🤑", "c": "ekspresi", "k": "uang kaya cuan duit money"}, {"e": "🤗", "c": "ekspresi", "k": "peluk hangat hug sayang"}, {"e": "🤭", "c": "ekspresi", "k": "tutup mulut malu giggle ups"}, {"e": "🤫", "c": "ekspresi", "k": "ssst diam rahasia"}, {"e": "🤔", "c": "ekspresi", "k": "mikir hmm bingung"}, {"e": "🫡", "c": "ekspresi", "k": "siap hormat salute ok"}, {"e": "🤐", "c": "ekspresi", "k": "tutup mulut diam rahasia"}, {"e": "🤨", "c": "ekspresi", "k": "curiga alis heran"}, {"e": "😐", "c": "ekspresi", "k": "datar biasa no comment"}, {"e": "😑", "c": "ekspresi", "k": "datar bosan malas"}, {"e": "😶", "c": "ekspresi", "k": "diam tanpa kata"}, {"e": "🫠", "c": "ekspresi", "k": "meleleh malu capek"}, {"e": "😏", "c": "ekspresi", "k": "smirk nyengir iseng sombong"}, {"e": "😒", "c": "ekspresi", "k": "bete malas bosan kesal"}, {"e": "🙄", "c": "ekspresi", "k": "muter mata bosan terserah"}, {"e": "😬", "c": "ekspresi", "k": "waduh canggung cengir"}, {"e": "🤥", "c": "ekspresi", "k": "bohong pinokio hidung"}, {"e": "😌", "c": "ekspresi", "k": "lega tenang nyaman damai"}, {"e": "😔", "c": "ekspresi", "k": "murung sedih maaf"}, {"e": "😪", "c": "ekspresi", "k": "ngantuk capek lesu"}, {"e": "🤤", "c": "ekspresi", "k": "ngiler pengen lapar enak"}, {"e": "😴", "c": "ekspresi", "k": "tidur bobo ngantuk zzz"}, {"e": "😷", "c": "ekspresi", "k": "masker sakit flu batuk"}, {"e": "🤒", "c": "ekspresi", "k": "sakit demam panas termometer"}, {"e": "🤕", "c": "ekspresi", "k": "pusing perban sakit luka"}, {"e": "🤢", "c": "ekspresi", "k": "mual eneg sakit"}, {"e": "🤮", "c": "ekspresi", "k": "muntah jijik sakit"}, {"e": "🤧", "c": "ekspresi", "k": "bersin pilek flu tisu"}, {"e": "🥵", "c": "ekspresi", "k": "panas gerah kepanasan"}, {"e": "🥶", "c": "ekspresi", "k": "dingin beku menggigil"}, {"e": "🥴", "c": "ekspresi", "k": "pusing mabuk oleng"}, {"e": "😵", "c": "ekspresi", "k": "pingsan pusing ko"}, {"e": "🤯", "c": "ekspresi", "k": "kaget pecah kepala mind blown"}, {"e": "🤠", "c": "ekspresi", "k": "koboi topi keren"}, {"e": "🥳", "c": "ekspresi", "k": "pesta ultah selamat hore"}, {"e": "🥸", "c": "ekspresi", "k": "menyamar kumis kacamata"}, {"e": "😎", "c": "ekspresi", "k": "keren kacamata kece cool"}, {"e": "🤓", "c": "ekspresi", "k": "pintar kutubuku kacamata"}, {"e": "🧐", "c": "ekspresi", "k": "teliti selidik curiga"}, {"e": "😕", "c": "ekspresi", "k": "bingung ragu"}, {"e": "🫤", "c": "ekspresi", "k": "ragu meh bingung"}, {"e": "😟", "c": "ekspresi", "k": "khawatir cemas"}, {"e": "🙁", "c": "ekspresi", "k": "sedih cemberut"}, {"e": "😮", "c": "ekspresi", "k": "kaget wah oh"}, {"e": "😯", "c": "ekspresi", "k": "terkejut diam wah"}, {"e": "😲", "c": "ekspresi", "k": "kaget syok terkejut"}, {"e": "😳", "c": "ekspresi", "k": "malu kaget melongo"}, {"e": "🥺", "c": "ekspresi", "k": "memohon gemas please imut"}, {"e": "🥹", "c": "ekspresi", "k": "terharu berkaca sedih senang"}, {"e": "😦", "c": "ekspresi", "k": "kaget takut cemas"}, {"e": "😧", "c": "ekspresi", "k": "cemas panik"}, {"e": "😨", "c": "ekspresi", "k": "takut serem"}, {"e": "😰", "c": "ekspresi", "k": "panik keringat dingin cemas"}, {"e": "😥", "c": "ekspresi", "k": "lega sedih cemas"}, {"e": "😢", "c": "ekspresi", "k": "nangis sedih mewek"}, {"e": "😭", "c": "ekspresi", "k": "nangis kenceng sedih galau"}, {"e": "😱", "c": "ekspresi", "k": "teriak kaget takut syok"}, {"e": "😖", "c": "ekspresi", "k": "pusing kesel bingung"}, {"e": "😣", "c": "ekspresi", "k": "tahan sakit susah"}, {"e": "😞", "c": "ekspresi", "k": "kecewa sedih lesu"}, {"e": "😓", "c": "ekspresi", "k": "capek keringat susah"}, {"e": "😩", "c": "ekspresi", "k": "lelah capek berat"}, {"e": "😫", "c": "ekspresi", "k": "capek parah stress"}, {"e": "🥱", "c": "ekspresi", "k": "menguap ngantuk bosan"}, {"e": "😤", "c": "ekspresi", "k": "ngambek kesel cemberut"}, {"e": "😡", "c": "ekspresi", "k": "marah merah emosi"}, {"e": "😠", "c": "ekspresi", "k": "marah kesal bete"}, {"e": "🤬", "c": "ekspresi", "k": "marah besar ngomel"}, {"e": "😈", "c": "ekspresi", "k": "nakal setan iseng"}, {"e": "👿", "c": "ekspresi", "k": "setan marah jahat"}, {"e": "💀", "c": "ekspresi", "k": "tengkorak ngakak mati lucu"}, {"e": "💩", "c": "ekspresi", "k": "poop kocak lucu"}, {"e": "🤡", "c": "ekspresi", "k": "badut lawak kocak"}, {"e": "👻", "c": "ekspresi", "k": "hantu lucu boo"}, {"e": "👽", "c": "ekspresi", "k": "alien luar angkasa"}, {"e": "🤖", "c": "ekspresi", "k": "robot canggih"}, {"e": "❤️", "c": "cinta", "k": "cinta love merah sayang hati"}, {"e": "🧡", "c": "cinta", "k": "love oren orange hati"}, {"e": "💛", "c": "cinta", "k": "love kuning yellow hati"}, {"e": "💚", "c": "cinta", "k": "love hijau green hati"}, {"e": "💙", "c": "cinta", "k": "love biru blue hati"}, {"e": "💜", "c": "cinta", "k": "love ungu purple hati"}, {"e": "🖤", "c": "cinta", "k": "love hitam black hati"}, {"e": "🤍", "c": "cinta", "k": "love putih white hati"}, {"e": "🤎", "c": "cinta", "k": "love coklat brown hati"}, {"e": "🩷", "c": "cinta", "k": "love pink merah muda hati"}, {"e": "🩵", "c": "cinta", "k": "love biru muda hati"}, {"e": "💔", "c": "cinta", "k": "patah hati sedih galau"}, {"e": "❤️‍🔥", "c": "cinta", "k": "cinta membara hot love"}, {"e": "❤️‍🩹", "c": "cinta", "k": "sembuh hati pulih"}, {"e": "❣️", "c": "cinta", "k": "hati seru cinta"}, {"e": "💕", "c": "cinta", "k": "dua hati sayang love"}, {"e": "💞", "c": "cinta", "k": "cinta berdua sayang"}, {"e": "💓", "c": "cinta", "k": "degdegan jantung cinta"}, {"e": "💗", "c": "cinta", "k": "hati membesar cinta"}, {"e": "💖", "c": "cinta", "k": "hati berkilau sayang"}, {"e": "💘", "c": "cinta", "k": "panah cinta cupid"}, {"e": "💝", "c": "cinta", "k": "kado hati hadiah cinta"}, {"e": "💟", "c": "cinta", "k": "dekorasi cinta hati"}, {"e": "💋", "c": "cinta", "k": "kecup bibir cium kiss"}, {"e": "💌", "c": "cinta", "k": "surat cinta pesan love"}, {"e": "💍", "c": "cinta", "k": "cincin nikah lamaran wedding"}, {"e": "💎", "c": "cinta", "k": "berlian mewah cantik"}, {"e": "🫂", "c": "cinta", "k": "peluk erat kangen hug"}, {"e": "💑", "c": "cinta", "k": "pasangan cinta couple berdua"}, {"e": "👩‍❤️‍👨", "c": "cinta", "k": "pacar pasangan couple cinta"}, {"e": "💏", "c": "cinta", "k": "cium pasangan couple kiss"}, {"e": "🫶", "c": "cinta", "k": "tangan love hati saranghae"}, {"e": "🌹", "c": "cinta", "k": "mawar bunga romantis"}, {"e": "🌷", "c": "cinta", "k": "tulip bunga cantik"}, {"e": "💐", "c": "cinta", "k": "buket bunga kado"}, {"e": "🧸", "c": "cinta", "k": "boneka beruang teddy lucu"}, {"e": "👋", "c": "tangan", "k": "halo hai dadah bye melambai"}, {"e": "🤚", "c": "tangan", "k": "stop tunggu tangan"}, {"e": "🖐️", "c": "tangan", "k": "lima tangan halo"}, {"e": "✋", "c": "tangan", "k": "angkat tangan stop"}, {"e": "👌", "c": "tangan", "k": "ok sip mantap bagus"}, {"e": "🤌", "c": "tangan", "k": "chef kiss mantap apaansih"}, {"e": "🤏", "c": "tangan", "k": "dikit kecil sedikit"}, {"e": "✌️", "c": "tangan", "k": "peace damai dua jari"}, {"e": "🤞", "c": "tangan", "k": "berharap semoga beruntung"}, {"e": "🫰", "c": "tangan", "k": "saranghae mini love uang"}, {"e": "🤟", "c": "tangan", "k": "love you cinta rock"}, {"e": "🤘", "c": "tangan", "k": "rock keren metal"}, {"e": "🤙", "c": "tangan", "k": "santai call me telpon"}, {"e": "👈", "c": "tangan", "k": "kiri tunjuk"}, {"e": "👉", "c": "tangan", "k": "kanan tunjuk"}, {"e": "👆", "c": "tangan", "k": "atas tunjuk"}, {"e": "👇", "c": "tangan", "k": "bawah tunjuk"}, {"e": "👍", "c": "tangan", "k": "jempol mantap sip ok setuju"}, {"e": "👎", "c": "tangan", "k": "tidak suka jelek no"}, {"e": "✊", "c": "tangan", "k": "semangat kepal kuat"}, {"e": "👊", "c": "tangan", "k": "tos tinju semangat"}, {"e": "🤛", "c": "tangan", "k": "tos kiri"}, {"e": "🤜", "c": "tangan", "k": "tos kanan"}, {"e": "👏", "c": "tangan", "k": "tepuk tangan hebat bravo"}, {"e": "🙌", "c": "tangan", "k": "hore alhamdulillah syukur"}, {"e": "👐", "c": "tangan", "k": "buka tangan peluk"}, {"e": "🤲", "c": "tangan", "k": "doa mohon amin"}, {"e": "🤝", "c": "tangan", "k": "salaman deal setuju"}, {"e": "🙏", "c": "tangan", "k": "makasih maaf tolong doa amin"}, {"e": "✍️", "c": "tangan", "k": "nulis catat kerja"}, {"e": "💅", "c": "tangan", "k": "kuku santai slay cantik"}, {"e": "💪", "c": "tangan", "k": "kuat otot semangat gas"}, {"e": "👀", "c": "tangan", "k": "mata lihat ngintip kepo"}, {"e": "👁️", "c": "tangan", "k": "mata lihat"}, {"e": "🧠", "c": "tangan", "k": "otak mikir pintar"}, {"e": "🐱", "c": "hewan", "k": "kucing cat meong imut lucu"}, {"e": "🐈", "c": "hewan", "k": "kucing jalan cat"}, {"e": "😺", "c": "hewan", "k": "kucing senyum lucu"}, {"e": "😸", "c": "hewan", "k": "kucing ketawa ceria"}, {"e": "😹", "c": "hewan", "k": "kucing ngakak"}, {"e": "😻", "c": "hewan", "k": "kucing cinta love"}, {"e": "😼", "c": "hewan", "k": "kucing smirk iseng"}, {"e": "😽", "c": "hewan", "k": "kucing cium kiss"}, {"e": "🙀", "c": "hewan", "k": "kucing kaget syok"}, {"e": "😿", "c": "hewan", "k": "kucing nangis sedih"}, {"e": "😾", "c": "hewan", "k": "kucing ngambek marah"}, {"e": "🐾", "c": "hewan", "k": "tapak kaki kucing paw"}, {"e": "🐶", "c": "hewan", "k": "anjing dog puppy lucu"}, {"e": "🐕", "c": "hewan", "k": "anjing jalan dog"}, {"e": "🐭", "c": "hewan", "k": "tikus lucu mouse"}, {"e": "🐹", "c": "hewan", "k": "hamster lucu imut gemas"}, {"e": "🐰", "c": "hewan", "k": "kelinci bunny lucu imut"}, {"e": "🦊", "c": "hewan", "k": "rubah fox lucu"}, {"e": "🐻", "c": "hewan", "k": "beruang bear teddy imut"}, {"e": "🐼", "c": "hewan", "k": "panda lucu gemas"}, {"e": "🐻‍❄️", "c": "hewan", "k": "beruang kutub putih"}, {"e": "🐨", "c": "hewan", "k": "koala lucu tidur"}, {"e": "🐯", "c": "hewan", "k": "macan harimau lucu"}, {"e": "🦁", "c": "hewan", "k": "singa lion"}, {"e": "🐮", "c": "hewan", "k": "sapi moo lucu"}, {"e": "🐷", "c": "hewan", "k": "babi pig lucu"}, {"e": "🐸", "c": "hewan", "k": "katak kodok lucu frog"}, {"e": "🐵", "c": "hewan", "k": "monyet lucu"}, {"e": "🙈", "c": "hewan", "k": "malu tutup mata monyet"}, {"e": "🙉", "c": "hewan", "k": "tutup telinga monyet"}, {"e": "🙊", "c": "hewan", "k": "tutup mulut monyet"}, {"e": "🐔", "c": "hewan", "k": "ayam chicken"}, {"e": "🐧", "c": "hewan", "k": "penguin lucu pinguin"}, {"e": "🐤", "c": "hewan", "k": "anak ayam kuning imut"}, {"e": "🦆", "c": "hewan", "k": "bebek duck"}, {"e": "🦉", "c": "hewan", "k": "burung hantu owl malam"}, {"e": "🦋", "c": "hewan", "k": "kupu-kupu cantik butterfly"}, {"e": "🐝", "c": "hewan", "k": "lebah madu bee"}, {"e": "🐢", "c": "hewan", "k": "kura-kura pelan santai"}, {"e": "🐬", "c": "hewan", "k": "lumba-lumba dolphin"}, {"e": "🐳", "c": "hewan", "k": "paus whale lucu"}, {"e": "🐟", "c": "hewan", "k": "ikan fish kucing"}, {"e": "🐠", "c": "hewan", "k": "ikan warna nemo"}, {"e": "🦄", "c": "hewan", "k": "unicorn kuda ajaib"}, {"e": "🍚", "c": "makanan", "k": "nasi makan lapar rice"}, {"e": "🍜", "c": "makanan", "k": "mie bakso ramen kuah makan"}, {"e": "🍲", "c": "makanan", "k": "sup soto makan hangat"}, {"e": "🍛", "c": "makanan", "k": "kari nasi goreng makan"}, {"e": "🍱", "c": "makanan", "k": "bento bekal makan siang"}, {"e": "🍣", "c": "makanan", "k": "sushi jepang makan"}, {"e": "🍤", "c": "makanan", "k": "udang goreng tempura"}, {"e": "🍳", "c": "makanan", "k": "telur sarapan goreng"}, {"e": "🍔", "c": "makanan", "k": "burger makan enak fast food"}, {"e": "🍟", "c": "makanan", "k": "kentang goreng fries"}, {"e": "🍕", "c": "makanan", "k": "pizza makan bareng"}, {"e": "🌭", "c": "makanan", "k": "hotdog sosis"}, {"e": "🥪", "c": "makanan", "k": "roti sandwich sarapan"}, {"e": "🌮", "c": "makanan", "k": "taco makan"}, {"e": "🍗", "c": "makanan", "k": "ayam goreng paha makan"}, {"e": "🥩", "c": "makanan", "k": "steak daging makan"}, {"e": "🥟", "c": "makanan", "k": "dimsum pangsit gyoza"}, {"e": "🍡", "c": "makanan", "k": "mochi dango manis lucu"}, {"e": "🍦", "c": "makanan", "k": "es krim cone manis"}, {"e": "🍧", "c": "makanan", "k": "es serut segar"}, {"e": "🍨", "c": "makanan", "k": "es krim mangkuk"}, {"e": "🍩", "c": "makanan", "k": "donat manis"}, {"e": "🍪", "c": "makanan", "k": "kue kering cookies"}, {"e": "🎂", "c": "makanan", "k": "kue ultah ulang tahun"}, {"e": "🍰", "c": "makanan", "k": "cake potong kue manis"}, {"e": "🧁", "c": "makanan", "k": "cupcake manis"}, {"e": "🍫", "c": "makanan", "k": "coklat manis hadiah"}, {"e": "🍬", "c": "makanan", "k": "permen manis"}, {"e": "🍿", "c": "makanan", "k": "popcorn nonton film"}, {"e": "🍓", "c": "makanan", "k": "stroberi buah segar"}, {"e": "🍉", "c": "makanan", "k": "semangka buah segar"}, {"e": "🍌", "c": "makanan", "k": "pisang buah"}, {"e": "🥭", "c": "makanan", "k": "mangga buah"}, {"e": "🥑", "c": "makanan", "k": "alpukat sehat"}, {"e": "☕", "c": "makanan", "k": "kopi ngopi pagi hangat"}, {"e": "🍵", "c": "makanan", "k": "teh matcha hijau tenang"}, {"e": "🧋", "c": "makanan", "k": "boba bubble tea minuman"}, {"e": "🥛", "c": "makanan", "k": "susu putih sehat"}, {"e": "🧃", "c": "makanan", "k": "jus kotak minuman"}, {"e": "🥤", "c": "makanan", "k": "minuman segar soda"}, {"e": "🧊", "c": "makanan", "k": "es batu dingin"}, {"e": "🌸", "c": "alam", "k": "sakura bunga pink cantik"}, {"e": "🌺", "c": "alam", "k": "bunga merah cantik"}, {"e": "🌻", "c": "alam", "k": "bunga matahari ceria"}, {"e": "🌼", "c": "alam", "k": "bunga putih kuning"}, {"e": "🍀", "c": "alam", "k": "semanggi beruntung lucky"}, {"e": "🌿", "c": "alam", "k": "daun hijau segar"}, {"e": "🌱", "c": "alam", "k": "tunas tumbuh baru"}, {"e": "🌴", "c": "alam", "k": "pohon kelapa pantai"}, {"e": "🌵", "c": "alam", "k": "kaktus imut"}, {"e": "☀️", "c": "alam", "k": "matahari pagi cerah panas"}, {"e": "🌤️", "c": "alam", "k": "cerah berawan pagi"}, {"e": "⛅", "c": "alam", "k": "berawan adem"}, {"e": "🌧️", "c": "alam", "k": "hujan rintik dingin"}, {"e": "⛈️", "c": "alam", "k": "hujan petir badai"}, {"e": "☔", "c": "alam", "k": "payung hujan basah"}, {"e": "⚡", "c": "alam", "k": "petir kilat cepat"}, {"e": "🌈", "c": "alam", "k": "pelangi indah warna"}, {"e": "⭐", "c": "alam", "k": "bintang malam keren"}, {"e": "🌟", "c": "alam", "k": "bintang bersinar"}, {"e": "✨", "c": "alam", "k": "kilau aesthetic sparkle"}, {"e": "🌙", "c": "alam", "k": "bulan malam bobo tidur"}, {"e": "🌕", "c": "alam", "k": "bulan purnama malam"}, {"e": "🌊", "c": "alam", "k": "ombak laut pantai"}, {"e": "🔥", "c": "alam", "k": "api panas semangat keren"}, {"e": "❄️", "c": "alam", "k": "salju dingin es"}, {"e": "💨", "c": "alam", "k": "angin cepat kabur"}, {"e": "🎉", "c": "simbol", "k": "pesta confetti selamat hore"}, {"e": "🎊", "c": "simbol", "k": "meriah pesta ultah"}, {"e": "🎈", "c": "simbol", "k": "balon pesta ultah"}, {"e": "🎁", "c": "simbol", "k": "kado hadiah kejutan"}, {"e": "🎀", "c": "simbol", "k": "pita pink imut cantik"}, {"e": "🏠", "c": "simbol", "k": "rumah pulang home"}, {"e": "🏡", "c": "simbol", "k": "rumah nyaman impian"}, {"e": "🏢", "c": "simbol", "k": "kantor kerja gedung"}, {"e": "🕌", "c": "simbol", "k": "masjid sholat ibadah doa"}, {"e": "🚗", "c": "simbol", "k": "mobil jalan pergi drive"}, {"e": "🛵", "c": "simbol", "k": "motor ojek jalan"}, {"e": "✈️", "c": "simbol", "k": "pesawat liburan terbang travel"}, {"e": "🏖️", "c": "simbol", "k": "pantai liburan santai"}, {"e": "🏕️", "c": "simbol", "k": "kemah healing alam"}, {"e": "🛏️", "c": "simbol", "k": "kasur tidur bobo istirahat"}, {"e": "🛁", "c": "simbol", "k": "mandi bersih santai"}, {"e": "💻", "c": "simbol", "k": "laptop kerja coding tugas"}, {"e": "📱", "c": "simbol", "k": "hp telpon chat"}, {"e": "🎧", "c": "simbol", "k": "headset dengar musik lagu"}, {"e": "🎵", "c": "simbol", "k": "musik lagu nada"}, {"e": "🎶", "c": "simbol", "k": "lagu nyanyi musik"}, {"e": "🎬", "c": "simbol", "k": "nonton film bioskop"}, {"e": "🎮", "c": "simbol", "k": "main game seru"}, {"e": "📸", "c": "simbol", "k": "kamera foto kenangan"}, {"e": "🛍️", "c": "simbol", "k": "belanja shopping mall"}, {"e": "💸", "c": "simbol", "k": "uang duit bayar belanja habis"}, {"e": "💰", "c": "simbol", "k": "uang tabungan celengan kaya"}, {"e": "💳", "c": "simbol", "k": "kartu bayar belanja"}, {"e": "🛒", "c": "simbol", "k": "keranjang belanja"}, {"e": "⚽", "c": "simbol", "k": "bola olahraga main"}, {"e": "🏋️", "c": "simbol", "k": "gym olahraga kuat"}, {"e": "🩺", "c": "simbol", "k": "dokter cek sehat obat"}, {"e": "💊", "c": "simbol", "k": "obat sakit minum"}, {"e": "🩹", "c": "simbol", "k": "plester luka sembuh"}, {"e": "⏰", "c": "simbol", "k": "alarm bangun pagi waktu"}, {"e": "📅", "c": "simbol", "k": "tanggal jadwal kalender"}, {"e": "📌", "c": "simbol", "k": "pin penting catatan"}, {"e": "📝", "c": "simbol", "k": "catatan tulis tugas"}, {"e": "✅", "c": "simbol", "k": "centang ok beres selesai"}, {"e": "❌", "c": "simbol", "k": "salah silang batal no"}, {"e": "❗", "c": "simbol", "k": "penting seru perhatian"}, {"e": "❓", "c": "simbol", "k": "tanya bingung apa"}, {"e": "💯", "c": "simbol", "k": "seratus mantap sempurna"}, {"e": "🔔", "c": "simbol", "k": "lonceng notif info"}, {"e": "🔑", "c": "simbol", "k": "kunci rumah penting"}, {"e": "💡", "c": "simbol", "k": "ide lampu pintar"}, {"e": "🪫", "c": "simbol", "k": "lowbat capek habis baterai"}, {"e": "🔋", "c": "simbol", "k": "penuh energi semangat"}];
-
-    const EMOJI_LIST = EMOJI_CATALOG.map(x => x.e);
+    const EMOJI_LIST = [
+      '❤️','🧡','💛','💚','💙','💜','💖','💘','💝','💕','💞','💓',
+      '🥰','😘','😍','🤩','🤗','🥺','🥹','😊','😁','😂','🤣','😅',
+      '😭','😢','😤','😡','😴','🤤','🤔','🤭','🤫','🫡','🫶','🙌',
+      '👏','🤝','👍','👌','✌️','🤞','🙏','💪','🌹','💐','💍','🏠',
+      '🐱','🐾','🍡','🧸','🍔','🍕','🍣','🧋','☕','🍰','✈️','🎧'
+    ];
 
     const DEFAULT_ALBUMS = ['Favorit Kita', 'Santai & Malam'];
 
@@ -2606,7 +1500,6 @@ Verifying the web code structure
       db.ref('settings').on('value', snap => {
         state.settings = snap.val() || {};
         saveCache();
-        updateGiphyKeyStatusUi();
         if (currentUser) {
           applyChatWallpaper(state.settings.chat_wallpaper || '');
           syncSharedMusicState();
@@ -3470,213 +2363,28 @@ Verifying the web code structure
     }
 
     // ========================================================
-    // EMOJI, ANIMATED STICKER, GLOBAL SEARCH & GIPHY DRAWER
-    // (Perilaku seperti WhatsApp / Telegram: kirim stiker & emot
-    //  TIDAK menutup panel & TIDAK memunculkan keyboard!)
+    // EMOJI & STICKER DRAWER
     // ========================================================
-    const STICKER_CATS = [
-      { id: 'all', label: 'Semua' },
-      { id: 'recent', label: '🕒 Sering' },
-      { id: 'cinta', label: '❤️ Cinta' },
-      { id: 'lucu', label: '😂 Lucu' },
-      { id: 'sedih', label: '🥺 Ekspresi' },
-      { id: 'hewan', label: '🐱 Hewan' },
-      { id: 'reaksi', label: '👍 Reaksi' },
-      { id: 'pesta', label: '🎉 Pesta' }
-    ];
-
-    const EMOJI_CATS = [
-      { id: 'all', label: 'Semua' },
-      { id: 'recent', label: '🕒 Sering' },
-      { id: 'ekspresi', label: '😊 Ekspresi' },
-      { id: 'cinta', label: '❤️ Cinta' },
-      { id: 'tangan', label: '👋 Tangan' },
-      { id: 'hewan', label: '🐱 Hewan' },
-      { id: 'makanan', label: '🍔 Makanan' },
-      { id: 'alam', label: '🌸 Alam' },
-      { id: 'simbol', label: '🎉 Simbol' }
-    ];
-
-    let activeStickerTab = 'animated';
-    let activeStickerCat = 'all';
-    let activeEmojiCat = 'all';
-    let giphyMode = 'stickers';
-    let giphySearchTimer = null;
-    let giphyCache = {};
-    let chatLastSelStart = null;
-    let chatLastSelEnd = null;
-    let quickEmojiTouchStart = null;
-    let lastTouchSendAt = 0;
-
-    function getRecentList(key) {
-      try {
-        const arr = JSON.parse(localStorage.getItem(key) || '[]');
-        return Array.isArray(arr) ? arr : [];
-      } catch (e) { return []; }
-    }
-
-    function pushRecentEmoji(emoji) {
-      try {
-        let list = getRecentList('ourspace_recent_emojis').filter(x => x !== emoji);
-        list.unshift(emoji);
-        localStorage.setItem('ourspace_recent_emojis', JSON.stringify(list.slice(0, 24)));
-      } catch (e) {}
-    }
-
-    function pushRecentSticker(url, label, fallback = '') {
-      try {
-        let list = getRecentList('ourspace_recent_stickers').filter(x => x.url !== url);
-        list.unshift({ url, label, fallback });
-        localStorage.setItem('ourspace_recent_stickers', JSON.stringify(list.slice(0, 18)));
-      } catch (e) {}
-    }
-
-    function getGiphyApiKey() {
-      const fromCloud = (state.settings && state.settings.giphy_api_key) ? String(state.settings.giphy_api_key).trim() : '';
-      const fromLocal = (localStorage.getItem('ourspace_giphy_key') || '').trim();
-      return fromCloud || fromLocal || '';
-    }
-
-    function updateGiphyKeyStatusUi() {
-      const inp = document.getElementById('settings-giphy-key');
-      const st = document.getElementById('settings-giphy-status');
-      const key = getGiphyApiKey();
-      if (inp && document.activeElement !== inp) inp.value = key;
-      if (st) {
-        st.textContent = key
-          ? 'Status: Terhubung ✅ Pencarian GIF & Stiker online aktif untuk kalian berdua.'
-          : 'Status: Belum diatur (pencarian stiker bergerak & emot lokal tetap aktif penuh).';
-      }
-    }
-
-    async function saveGiphyApiKey() {
-      const inp = document.getElementById('settings-giphy-key');
-      const key = (inp ? inp.value : '').trim();
-      localStorage.setItem('ourspace_giphy_key', key);
-      await db.ref('settings/giphy_api_key').set(key);
-      giphyCache = {};
-      updateGiphyKeyStatusUi();
-      showToast(key ? 'GIPHY API Key tersimpan!' : 'GIPHY API Key dihapus');
-      if (activeStickerTab === 'gif') loadGiphyPanel((document.getElementById('sticker-search-input')?.value || '').trim());
-    }
-
-    function saveChatCursorPos(el) {
-      if (!el) return;
-      if (typeof el.selectionStart === 'number') {
-        chatLastSelStart = el.selectionStart;
-        chatLastSelEnd = el.selectionEnd;
-      }
-    }
-
-    function isStickerDrawerOpen() {
-      const d = document.getElementById('sticker-drawer');
-      return !!d && !d.classList.contains('hidden');
-    }
-
-    function updateStickerToggleIcon() {
-      const btn = document.getElementById('btn-sticker-toggle');
-      if (!btn) return;
-      const open = isStickerDrawerOpen();
-      btn.title = open ? 'Kembali ke Keyboard' : 'Emot, Stiker & GIF';
-      btn.innerHTML = open
-        ? '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.001"/><path d="M10 8h.001"/><path d="M14 8h.001"/><path d="M18 8h.001"/><path d="M8 12h.001"/><path d="M12 12h.001"/><path d="M16 12h.001"/><path d="M7 16h10"/></svg>'
-        : '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11v1a10 10 0 1 1-9-10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/><path d="M16 5h6"/><path d="M19 2v6"/></svg>';
-    }
-
     function initStickerPanels() {
-      renderStickerCatBar();
-      renderEmojiCatBar();
-      renderAnimatedStickersPanel();
-      renderEmojiPanel();
-      renderCustomStickers();
-      updateStickerToggleIcon();
-      updateGiphyKeyStatusUi();
-    }
-
-    function renderStickerCatBar() {
-      const bar = document.getElementById('sticker-cat-bar');
-      if (!bar) return;
-      bar.innerHTML = STICKER_CATS.map(c => `
-        <button type="button" onmousedown="event.preventDefault()" onclick="setStickerCategory('${c.id}')"
-          class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-slate-600 shrink-0 ${activeStickerCat === c.id ? 'sticker-cat-pill-active' : 'bg-slate-700 text-slate-300'}">${c.label}</button>
-      `).join('');
-    }
-
-    function setStickerCategory(catId) {
-      activeStickerCat = catId;
-      renderStickerCatBar();
-      renderAnimatedStickersPanel();
-    }
-
-    function renderEmojiCatBar() {
-      const bar = document.getElementById('emoji-cat-bar');
-      if (!bar) return;
-      bar.innerHTML = EMOJI_CATS.map(c => `
-        <button type="button" onmousedown="event.preventDefault()" onclick="setEmojiCategory('${c.id}')"
-          class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-slate-600 shrink-0 ${activeEmojiCat === c.id ? 'sticker-cat-pill-active' : 'bg-slate-700 text-slate-300'}">${c.label}</button>
-      `).join('');
-    }
-
-    function setEmojiCategory(catId) {
-      activeEmojiCat = catId;
-      renderEmojiCatBar();
-      renderEmojiPanel();
-    }
-
-    function buildStickerBtnHtml(st, compact = false) {
-      const safeUrl = escapeHtml(st.url || '');
-      const safeLabel = escapeHtml(st.label || 'Stiker');
-      const safeFb = escapeHtml(st.fallback || '🎭');
-      const sizeCls = compact ? 'w-11 h-11' : 'w-12 h-12';
-      return `
-        <button type="button" data-url="${safeUrl}" data-label="${safeLabel}" data-fallback="${safeFb}"
-          onmousedown="event.preventDefault()" onclick="handleStickerBtnClick(this)"
-          class="sticker-item-btn rounded-xl p-1.5 flex flex-col items-center justify-center gap-0.5 transition-transform" style="touch-action: manipulation;">
-          <img src="${safeUrl}" alt="${safeLabel}" loading="lazy" decoding="async" class="${sizeCls} object-contain pointer-events-none"
-            onerror="this.outerHTML='<span class=\\'text-3xl animate-bounce pointer-events-none\\'>${safeFb}</span>'" />
-          <span class="text-[9px] text-slate-400 truncate w-full text-center pointer-events-none">${safeLabel}</span>
-        </button>`;
-    }
-
-    function renderAnimatedStickersPanel() {
       const animPanel = document.getElementById('sticker-panel-animated');
-      if (!animPanel) return;
-      let list = [];
-      if (activeStickerCat === 'recent') {
-        list = getRecentList('ourspace_recent_stickers');
-        if (!list.length) {
-          animPanel.innerHTML = `<p class="col-span-full text-xs text-slate-400 text-center py-6">Belum ada stiker yang sering dipakai. Kirim stiker dulu biar muncul di sini!</p>`;
-          return;
-        }
-      } else if (activeStickerCat === 'all') {
-        list = ANIMATED_STICKERS;
-      } else {
-        list = ANIMATED_STICKERS.filter(st => st.cat === activeStickerCat);
-      }
-      animPanel.innerHTML = list.map(st => buildStickerBtnHtml(st)).join('');
-    }
+      animPanel.innerHTML = ANIMATED_STICKERS.map(st => `
+        <button type="button" onclick="sendSticker('${st.url}', '${escapeHtml(st.label)}')"
+          class="bg-slate-700 border border-slate-600 rounded-xl p-2 flex flex-col items-center justify-center gap-1 active:scale-90 transition-transform">
+          <img src="${st.url}" alt="${escapeHtml(st.label)}" class="w-12 h-12 object-contain"
+            onerror="this.outerHTML='<span class=\\'text-3xl animate-bounce\\'>${st.fallback}</span>'" />
+          <span class="text-[9px] text-slate-400 truncate w-full text-center">${escapeHtml(st.label)}</span>
+        </button>
+      `).join('');
 
-    function renderEmojiPanel() {
       const emojiPanel = document.getElementById('sticker-panel-emoji');
-      if (!emojiPanel) return;
-      let list = [];
-      if (activeEmojiCat === 'recent') {
-        list = getRecentList('ourspace_recent_emojis');
-        if (!list.length) {
-          emojiPanel.innerHTML = `<p class="col-span-full text-xs text-slate-400 text-center py-6">Belum ada emot yang sering dipakai.</p>`;
-          return;
-        }
-      } else if (activeEmojiCat === 'all') {
-        list = EMOJI_CATALOG.map(x => x.e);
-      } else {
-        list = EMOJI_CATALOG.filter(x => x.c === activeEmojiCat).map(x => x.e);
-      }
-      emojiPanel.innerHTML = list.map(em => `
-        <button type="button" data-emoji="${escapeHtml(em)}" onmousedown="event.preventDefault()" onclick="handleDrawerEmojiClick(this)"
-          class="p-1.5 rounded-lg text-[22px] leading-none flex items-center justify-center active:scale-90 transition-transform hover:bg-slate-700/60" style="touch-action: manipulation;">
+      emojiPanel.innerHTML = EMOJI_LIST.map(em => `
+        <button type="button" onclick="insertEmojiToInput('${em}')"
+          class="p-1.5 rounded-lg text-xl flex items-center justify-center active:scale-90 transition-transform">
           ${em}
         </button>
       `).join('');
+
+      renderCustomStickers();
     }
 
     function renderCustomStickers() {
@@ -3684,382 +2392,52 @@ Verifying the web code structure
       if (!customPanel) return;
       const items = Object.values(state.stickers || {}).reverse();
       if (!items.length) {
-        customPanel.innerHTML = `<p class="col-span-full text-xs text-slate-400 text-center py-6">Belum ada stiker custom. Isi nama/tag (opsional) di atas lalu klik tombol "+ Upload"!</p>`;
+        customPanel.innerHTML = `<p class="col-span-full text-xs text-slate-500 text-center py-4">Belum ada stiker custom. Klik "+ Tambah GIF/Stiker" di kanan atas!</p>`;
         return;
       }
-      customPanel.innerHTML = items.map(st => {
-        const safeUrl = escapeHtml(st.URL || '');
-        const safeLabel = escapeHtml(st.Label || 'Stiker');
-        return `
-        <div class="relative sticker-item-btn rounded-xl p-1.5 flex flex-col items-center justify-center gap-0.5">
-          <button type="button" data-url="${safeUrl}" data-label="${safeLabel}" data-fallback="🎭"
-            onmousedown="event.preventDefault()" onclick="handleStickerBtnClick(this)"
-            class="w-full flex flex-col items-center justify-center gap-0.5 active:scale-90 transition-transform" style="touch-action: manipulation;">
-            <img src="${safeUrl}" alt="${safeLabel}" loading="lazy" class="w-12 h-12 object-contain pointer-events-none" />
-            <span class="text-[9px] text-slate-400 truncate w-full text-center pointer-events-none">${safeLabel}</span>
-          </button>
-          <button type="button" onmousedown="event.preventDefault()" onclick="deleteCustomSticker('${escapeHtml(st.ID || '')}')" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-600 keep-white text-[10px] font-bold flex items-center justify-center shadow">×</button>
-        </div>`;
-      }).join('');
+      customPanel.innerHTML = items.map(st => `
+        <div class="relative group bg-slate-700 border border-slate-600 rounded-xl p-2 flex items-center justify-center">
+          <img src="${st.URL}" onclick="sendSticker('${st.URL}', 'Stiker')" class="w-14 h-14 object-contain cursor-pointer active:scale-90 transition-transform" />
+          <button type="button" onclick="deleteCustomSticker('${st.ID}')" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-600 keep-white text-[10px] font-bold flex items-center justify-center shadow">×</button>
+        </div>
+      `).join('');
     }
 
     function toggleStickerDrawer() {
       const drawer = document.getElementById('sticker-drawer');
-      const input = document.getElementById('chat-input');
-      const opening = drawer.classList.contains('hidden');
-      if (opening) {
-        if (input) {
-          saveChatCursorPos(input);
-          input.blur();
-        }
-        drawer.classList.remove('hidden');
-        const q = (document.getElementById('sticker-search-input')?.value || '').trim();
-        if (q) {
-          handleGlobalStickerSearch(q);
-        } else {
-          switchStickerTab(activeStickerTab || 'animated');
-        }
-      } else {
-        drawer.classList.add('hidden');
-        if (input) {
-          setTimeout(() => input.focus({ preventScroll: true }), 20);
-        }
-      }
-      updateStickerToggleIcon();
-      const box = document.getElementById('chat-messages');
-      if (box && opening) box.scrollTop = box.scrollHeight;
+      drawer.classList.toggle('hidden');
+      lucide.createIcons();
     }
 
     function closeStickerDrawer() {
-      const drawer = document.getElementById('sticker-drawer');
-      if (!drawer) return;
-      drawer.classList.add('hidden');
-      updateStickerToggleIcon();
+      document.getElementById('sticker-drawer').classList.add('hidden');
     }
 
     function switchStickerTab(tabName) {
-      activeStickerTab = tabName;
-      const searchVal = (document.getElementById('sticker-search-input')?.value || '').trim();
-      const isSearching = searchVal.length > 0;
-
-      ['animated', 'emoji', 'custom', 'gif'].forEach(t => {
-        const panel = document.getElementById('sticker-panel-' + t);
-        if (panel) panel.classList.toggle('hidden', isSearching || t !== tabName);
+      ['animated', 'emoji', 'custom'].forEach(t => {
+        document.getElementById('sticker-panel-' + t).classList.toggle('hidden', t !== tabName);
         const btn = document.getElementById('stab-' + t);
-        if (btn) {
-          btn.className = (!isSearching && t === tabName)
-            ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500 keep-white shrink-0'
-            : 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-700 text-slate-300 shrink-0';
-        }
+        btn.className = t === tabName
+          ? 'px-3 py-1 rounded-full text-xs font-semibold bg-rose-500 keep-white'
+          : 'px-3 py-1 rounded-full text-xs font-semibold bg-slate-700 text-slate-300';
       });
-
-      document.getElementById('sticker-panel-search')?.classList.toggle('hidden', !isSearching);
-      document.getElementById('sticker-cat-bar')?.classList.toggle('hidden', isSearching || tabName !== 'animated');
-      document.getElementById('emoji-cat-bar')?.classList.toggle('hidden', isSearching || tabName !== 'emoji');
-      document.getElementById('custom-upload-meta')?.classList.toggle('hidden', isSearching || tabName !== 'custom');
-      document.getElementById('gif-mode-bar')?.classList.toggle('hidden', isSearching || tabName !== 'gif');
-      document.getElementById('btn-emoji-backspace')?.classList.toggle('hidden', tabName !== 'emoji' && !isSearching);
-
-      if (!isSearching) {
-        if (tabName === 'animated') renderAnimatedStickersPanel();
-        else if (tabName === 'emoji') renderEmojiPanel();
-        else if (tabName === 'custom') renderCustomStickers();
-        else if (tabName === 'gif') loadGiphyPanel('');
-      }
     }
 
-    function setGiphyMode(mode) {
-      giphyMode = mode;
-      const bs = document.getElementById('gmode-stickers');
-      const bg = document.getElementById('gmode-gifs');
-      if (bs && bg) {
-        bs.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-slate-600 ' + (mode === 'stickers' ? 'sticker-cat-pill-active' : 'bg-slate-700 text-slate-300');
-        bg.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-slate-600 ' + (mode === 'gifs' ? 'sticker-cat-pill-active' : 'bg-slate-700 text-slate-300');
-      }
-      loadGiphyPanel((document.getElementById('sticker-search-input')?.value || '').trim());
-    }
-
-    async function fetchGiphyItems(query, mode = 'stickers', limit = 24) {
-      const apiKey = getGiphyApiKey();
-      if (!apiKey) return null;
-      const cleanQ = (query || '').trim();
-      const cacheKey = `${mode}:${cleanQ.toLowerCase()}`;
-      if (giphyCache[cacheKey]) return giphyCache[cacheKey];
-      const endpoint = cleanQ
-        ? `https://api.giphy.com/v1/${mode}/search?api_key=${encodeURIComponent(apiKey)}&q=${encodeURIComponent(cleanQ)}&limit=${limit}&rating=g&lang=id`
-        : `https://api.giphy.com/v1/${mode}/trending?api_key=${encodeURIComponent(apiKey)}&limit=${limit}&rating=g`;
-      const res = await fetch(endpoint);
-      if (!res.ok) throw new Error('GIPHY HTTP ' + res.status);
-      const data = await res.json();
-      const items = (data.data || []).map(item => {
-        const imgs = item.images || {};
-        const preview = imgs.fixed_width_small?.url || imgs.fixed_width?.url || imgs.original?.url || '';
-        const sendUrl = imgs.fixed_width?.url || imgs.downsized?.url || imgs.original?.url || preview;
-        return { title: item.title || 'GIF', preview, url: sendUrl };
-      }).filter(x => x.url);
-      giphyCache[cacheKey] = items;
-      return items;
-    }
-
-    async function loadGiphyPanel(query) {
-      const panel = document.getElementById('sticker-panel-gif');
-      if (!panel) return;
-      const apiKey = getGiphyApiKey();
-      if (!apiKey) {
-        panel.innerHTML = `
-          <div class="col-span-full bg-slate-700/60 border border-slate-600 rounded-xl p-3 text-center space-y-2 my-1">
-            <p class="text-xs font-bold">🌐 Cari GIF & Stiker Online Tanpa Batas</p>
-            <p class="text-[11px] text-slate-400 leading-relaxed">
-              Untuk mencari jutaan stiker/GIF tren dari internet (GIPHY), ambil API Key gratis di <b>developers.giphy.com</b> lalu tempel sekali di Pengaturan. Otomatis aktif untuk kamu & pasangan!
-            </p>
-            <button type="button" onmousedown="event.preventDefault()" onclick="openGiphySettingsQuick()" class="px-3.5 py-1.5 rounded-full bg-rose-500 keep-white text-[11px] font-semibold">Buka Pengaturan GIPHY</button>
-          </div>`;
-        return;
-      }
-      panel.innerHTML = `<p class="col-span-full text-xs text-slate-400 text-center py-6">Memuat ${query ? `"${escapeHtml(query)}"` : 'GIF & stiker trending'}...</p>`;
-      try {
-        const items = await fetchGiphyItems(query, giphyMode, 24);
-        if (!items || !items.length) {
-          panel.innerHTML = `<p class="col-span-full text-xs text-slate-400 text-center py-6">Tidak ada hasil online untuk "${escapeHtml(query)}".</p>`;
-          return;
-        }
-        panel.innerHTML = items.map(it => `
-          <button type="button" data-url="${escapeHtml(it.url)}" data-label="${escapeHtml(it.title)}" data-fallback="🎬"
-            onmousedown="event.preventDefault()" onclick="handleStickerBtnClick(this)"
-            class="sticker-item-btn rounded-xl overflow-hidden aspect-square flex items-center justify-center p-1 transition-transform" style="touch-action: manipulation;">
-            <img src="${escapeHtml(it.preview)}" alt="${escapeHtml(it.title)}" loading="lazy" decoding="async" class="w-full h-full object-contain pointer-events-none" />
-          </button>
-        `).join('');
-      } catch (err) {
-        panel.innerHTML = `<p class="col-span-full text-xs text-rose-400 text-center py-6">Gagal memuat GIPHY. Cek koneksi atau pastikan API Key valid di Pengaturan.</p>`;
-      }
-    }
-
-    function openGiphySettingsQuick() {
-      openSettingsModal();
-      setTimeout(() => {
-        const el = document.getElementById('settings-giphy-key');
-        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
-      }, 150);
-    }
-
-    function clearGlobalStickerSearch() {
-      const inp = document.getElementById('sticker-search-input');
-      if (inp) inp.value = '';
-      document.getElementById('sticker-search-clear')?.classList.add('hidden');
-      if (giphySearchTimer) clearTimeout(giphySearchTimer);
-      switchStickerTab(activeStickerTab || 'animated');
-    }
-
-    function handleGlobalStickerSearch(rawQuery) {
-      const q = (rawQuery || '').trim();
-      const qLower = q.toLowerCase();
-      const clearBtn = document.getElementById('sticker-search-clear');
-      if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
-
-      if (!q) {
-        switchStickerTab(activeStickerTab || 'animated');
-        return;
-      }
-
-      ['animated', 'emoji', 'custom', 'gif'].forEach(t => {
-        document.getElementById('sticker-panel-' + t)?.classList.add('hidden');
-      });
-      document.getElementById('sticker-cat-bar')?.classList.add('hidden');
-      document.getElementById('emoji-cat-bar')?.classList.add('hidden');
-      document.getElementById('custom-upload-meta')?.classList.add('hidden');
-      document.getElementById('gif-mode-bar')?.classList.add('hidden');
-      document.getElementById('btn-emoji-backspace')?.classList.remove('hidden');
-
-      const searchPanel = document.getElementById('sticker-panel-search');
-      if (!searchPanel) return;
-      searchPanel.classList.remove('hidden');
-
-      const terms = qLower.split(/\s+/).filter(Boolean);
-      const matchesAll = (hay) => terms.every(t => hay.includes(t));
-
-      const matchedAnim = ANIMATED_STICKERS.filter(st =>
-        matchesAll(`${st.label} ${st.cat} ${st.kw || ''} ${st.fallback}`.toLowerCase())
-      );
-
-      const matchedCustom = Object.values(state.stickers || {}).reverse().filter(st =>
-        matchesAll(`${st.Label || ''} ${st.Keywords || ''} ${st.Added_By || ''} stiker custom kita`.toLowerCase())
-      );
-
-      const matchedEmoji = EMOJI_CATALOG.filter(em =>
-        matchesAll(`${em.e} ${em.c} ${em.k}`.toLowerCase())
-      );
-
-      let html = '';
-
-      if (matchedAnim.length || matchedCustom.length) {
-        html += `<div>
-          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Stiker Bergerak & Custom (${matchedAnim.length + matchedCustom.length})</p>
-          <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
-            ${matchedCustom.map(st => buildStickerBtnHtml({ url: st.URL, label: st.Label || 'Stiker', fallback: '🎭' }, true)).join('')}
-            ${matchedAnim.map(st => buildStickerBtnHtml(st, true)).join('')}
-          </div>
-        </div>`;
-      }
-
-      if (matchedEmoji.length) {
-        html += `<div>
-          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Emotikon (${matchedEmoji.length})</p>
-          <div class="grid grid-cols-8 sm:grid-cols-10 md:grid-cols-12 gap-1">
-            ${matchedEmoji.map(em => `
-              <button type="button" data-emoji="${escapeHtml(em.e)}" onmousedown="event.preventDefault()" onclick="handleDrawerEmojiClick(this)"
-                class="p-1.5 rounded-lg text-[22px] leading-none flex items-center justify-center active:scale-90 transition-transform hover:bg-slate-700/60" style="touch-action: manipulation;">${em.e}</button>
-            `).join('')}
-          </div>
-        </div>`;
-      }
-
-      const apiKey = getGiphyApiKey();
-      if (apiKey) {
-        html += `<div id="global-search-giphy-wrap">
-          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Online GIPHY ("${escapeHtml(q)}")...</p>
-          <div id="global-search-giphy-grid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2"></div>
-        </div>`;
-      } else {
-        html += `<div class="pt-1">
-          <button type="button" onmousedown="event.preventDefault()" onclick="openGiphySettingsQuick()" class="w-full py-2 px-3 rounded-xl bg-slate-700/60 border border-slate-600 text-[11px] text-slate-400 text-center">
-            🌐 Mau hasil GIF/stiker internet juga? <span class="text-rose-500 font-semibold">Pasang GIPHY API Key gratis</span>
-          </button>
-        </div>`;
-      }
-
-      if (!matchedAnim.length && !matchedCustom.length && !matchedEmoji.length && !apiKey) {
-        html = `<p class="text-xs text-slate-400 text-center py-4">Tidak ketemu stiker/emot lokal untuk "${escapeHtml(q)}". Coba kata lain seperti <b>love</b>, <b>kucing</b>, <b>lucu</b>, <b>nangis</b>, <b>makan</b>, <b>peluk</b>, atau pasang GIPHY API Key untuk pencarian internet.</p>` + html;
-      }
-
-      searchPanel.innerHTML = html;
-
-      if (apiKey) {
-        if (giphySearchTimer) clearTimeout(giphySearchTimer);
-        const querySnap = q;
-        giphySearchTimer = setTimeout(async () => {
-          const wrap = document.getElementById('global-search-giphy-wrap');
-          const grid = document.getElementById('global-search-giphy-grid');
-          if (!grid || (document.getElementById('sticker-search-input')?.value || '').trim() !== querySnap) return;
-          try {
-            const [stRes, gifRes] = await Promise.all([
-              fetchGiphyItems(querySnap, 'stickers', 12),
-              fetchGiphyItems(querySnap, 'gifs', 12)
-            ]);
-            const combined = [...(stRes || []), ...(gifRes || [])];
-            if (!combined.length) {
-              wrap.innerHTML = `<p class="text-[10px] text-slate-400">Tidak ada hasil GIPHY online untuk "${escapeHtml(querySnap)}".</p>`;
-              return;
-            }
-            const hdr = wrap.querySelector('p');
-            if (hdr) hdr.textContent = `Online GIPHY (${combined.length})`;
-            grid.innerHTML = combined.map(it => `
-              <button type="button" data-url="${escapeHtml(it.url)}" data-label="${escapeHtml(it.title)}" data-fallback="🎬"
-                onmousedown="event.preventDefault()" onclick="handleStickerBtnClick(this)"
-                class="sticker-item-btn rounded-xl overflow-hidden aspect-square flex items-center justify-center p-1 transition-transform" style="touch-action: manipulation;">
-                <img src="${escapeHtml(it.preview)}" alt="${escapeHtml(it.title)}" loading="lazy" decoding="async" class="w-full h-full object-contain pointer-events-none" />
-              </button>
-            `).join('');
-          } catch (e) {
-            if (wrap) wrap.innerHTML = `<p class="text-[10px] text-rose-400">Pencarian online gagal (cek koneksi / GIPHY API Key).</p>`;
-          }
-        }, 380);
-      }
-    }
-
-    function handleStickerBtnClick(el) {
-      const url = el?.dataset?.url || '';
-      const label = el?.dataset?.label || 'Stiker';
-      const fallback = el?.dataset?.fallback || '🎭';
-      if (!url) return;
-      sendSticker(url, label, fallback);
-    }
-
-    function handleDrawerEmojiClick(el) {
-      const emoji = el?.dataset?.emoji || '';
-      if (!emoji) return;
-      insertEmojiToInput(emoji, true);
-    }
-
-    function trackQuickEmojiTouch(e) {
-      const t = e.touches && e.touches[0];
-      if (!t) return;
-      quickEmojiTouchStart = { x: t.clientX, y: t.clientY, time: Date.now() };
-    }
-
-    function handleQuickEmojiTouchEnd(e, el) {
-      const t = e.changedTouches && e.changedTouches[0];
-      if (!t || !quickEmojiTouchStart) return;
-      const dx = Math.abs(t.clientX - quickEmojiTouchStart.x);
-      const dy = Math.abs(t.clientY - quickEmojiTouchStart.y);
-      quickEmojiTouchStart = null;
-      if (dx > 8 || dy > 8) return;
-      if (e.cancelable) e.preventDefault();
-      el.dataset.touchedAt = String(Date.now());
-      insertEmojiToInput(el.dataset.emoji || '', isStickerDrawerOpen());
-    }
-
-    function handleQuickEmojiClick(e, el) {
-      const last = Number(el.dataset.touchedAt || 0);
-      if (Date.now() - last < 500) { e.preventDefault(); return; }
-      insertEmojiToInput(el.dataset.emoji || '', isStickerDrawerOpen());
-    }
-
-    function insertEmojiToInput(emoji, fromDrawer = false) {
-      if (!emoji) return;
+    function insertEmojiToInput(emoji) {
       const input = document.getElementById('chat-input');
-      if (!input) return;
-      const drawerOpen = isStickerDrawerOpen();
-      const text = input.value || '';
-
-      let start, end;
-      if (fromDrawer || drawerOpen) {
-        start = typeof chatLastSelStart === 'number' ? Math.min(Math.max(0, chatLastSelStart), text.length) : text.length;
-        end = typeof chatLastSelEnd === 'number' ? Math.min(Math.max(start, chatLastSelEnd), text.length) : start;
-      } else {
-        start = typeof input.selectionStart === 'number' ? input.selectionStart : text.length;
-        end = typeof input.selectionEnd === 'number' ? input.selectionEnd : start;
-      }
-
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? input.value.length;
+      const text = input.value;
       input.value = text.slice(0, start) + emoji + text.slice(end);
       const nextPos = start + emoji.length;
-      chatLastSelStart = nextPos;
-      chatLastSelEnd = nextPos;
+      input.setSelectionRange(nextPos, nextPos);
       autoResizeChatInput(input);
-      pushRecentEmoji(emoji);
-
-      // JANGAN fokus #chat-input saat panel emot/stiker terbuka (supaya panel tidak ketutup & keyboard tidak muncul!)
-      if (!fromDrawer && !drawerOpen && document.activeElement === input) {
-        input.setSelectionRange(nextPos, nextPos);
-      }
-    }
-
-    function backspaceChatInput() {
-      const input = document.getElementById('chat-input');
-      if (!input) return;
-      const text = input.value || '';
-      if (!text) return;
-      let start = typeof chatLastSelStart === 'number' ? Math.min(Math.max(0, chatLastSelStart), text.length) : text.length;
-      let end = typeof chatLastSelEnd === 'number' ? Math.min(Math.max(start, chatLastSelEnd), text.length) : start;
-
-      if (start !== end) {
-        input.value = text.slice(0, start) + text.slice(end);
-        chatLastSelStart = chatLastSelEnd = start;
-      } else if (start > 0) {
-        const beforeChars = Array.from(text.slice(0, start));
-        const removed = beforeChars.pop() || '';
-        const newBefore = beforeChars.join('');
-        input.value = newBefore + text.slice(start);
-        chatLastSelStart = chatLastSelEnd = start - removed.length;
-      }
-      autoResizeChatInput(input);
+      input.focus();
     }
 
     async function uploadCustomSticker(event) {
       const file = event.target.files[0];
       if (!file) return;
-      const labelInp = document.getElementById('custom-sticker-label');
-      const customLabel = (labelInp ? labelInp.value : '').trim() || 'Stiker';
       const url = await uploadMedia(file, false, 'Menambahkan stiker bergerak...');
       event.target.value = '';
       if (!url) return;
@@ -4068,12 +2446,9 @@ Verifying the web code structure
       await newRef.set({
         ID: newRef.key,
         URL: url,
-        Label: customLabel,
         Added_By: currentUser.Nama,
         Waktu: Date.now()
       });
-      if (labelInp) labelInp.value = '';
-      clearGlobalStickerSearch();
       switchStickerTab('custom');
       showToast('Stiker baru ditambahkan!');
     }
@@ -4085,14 +2460,8 @@ Verifying the web code structure
       });
     }
 
-    async function sendSticker(stickerUrl, label = 'Stiker', fallback = '') {
-      // Gaya WA / Telegram: JANGAN tutup sticker drawer dan JANGAN fokus #chat-input!
-      const searchInp = document.getElementById('sticker-search-input');
-      if (searchInp && document.activeElement === searchInp) {
-        searchInp.blur();
-      }
-      pushRecentSticker(stickerUrl, label, fallback);
-
+    async function sendSticker(stickerUrl, label = 'Stiker') {
+      closeStickerDrawer();
       const replyPayload = replyingToMessage ? { ...replyingToMessage } : null;
       cancelReply();
 
@@ -4108,7 +2477,7 @@ Verifying the web code structure
       });
 
       const box = document.getElementById('chat-messages');
-      if (box) box.scrollTop = box.scrollHeight;
+      box.scrollTop = box.scrollHeight;
       triggerPartnerPush(currentUser.Nama, `🎭 Mengirim ${label}`);
     }
 
@@ -4223,38 +2592,6 @@ Verifying the web code structure
         event.preventDefault();
         sendChat(true);
       }
-    }
-
-    function handleSendBtnMouseDown(e) {
-      e.preventDefault();
-    }
-
-    function handleSendBtnTouchEnd(e) {
-      const btn = e.currentTarget;
-      const touch = e.changedTouches && e.changedTouches[0];
-      if (!touch) return;
-      const rect = btn.getBoundingClientRect();
-      const inside =
-        touch.clientX >= rect.left - 8 &&
-        touch.clientX <= rect.right + 8 &&
-        touch.clientY >= rect.top - 8 &&
-        touch.clientY <= rect.bottom + 8;
-
-      if (e.cancelable) e.preventDefault();
-      if (inside) {
-        lastTouchSendAt = Date.now();
-        const shouldKeepKeyboard = !isStickerDrawerOpen() && document.activeElement === document.getElementById('chat-input');
-        sendChat(shouldKeepKeyboard);
-      }
-    }
-
-    function handleSendBtnClick(e) {
-      if (Date.now() - lastTouchSendAt < 500) {
-        e.preventDefault();
-        return;
-      }
-      const shouldKeepKeyboard = !isStickerDrawerOpen() && document.activeElement === document.getElementById('chat-input');
-      sendChat(shouldKeepKeyboard);
     }
 
     function setReplyMessage(msgId) {
@@ -4446,7 +2783,7 @@ Verifying the web code structure
           contentHtml = `
             <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
               ${replyQuoteHtml}
-              <img src="${m.Media_URL}" loading="lazy" class="max-w-[168px] max-h-[168px] min-w-[84px] w-28 sm:w-32 h-auto rounded-xl object-contain drop-shadow" />
+              <img src="${m.Media_URL}" class="w-24 h-24 sm:w-28 sm:h-28 object-contain drop-shadow" />
               <span class="text-[10px] bg-slate-800/90 px-1.5 py-0.5 rounded-full mt-0.5 shadow-sm inline-flex items-center">${time}${ticksHtml}</span>
             </div>`;
         } else if (isVoice && m.Media_URL) {
@@ -4607,10 +2944,41 @@ Verifying the web code structure
       document.getElementById('chat-img-preview-box').classList.add('hidden');
     }
 
+    let lastTouchSendAt = 0;
+
+    function handleSendBtnMouseDown(e) {
+      e.preventDefault();
+    }
+
+    function handleSendBtnTouchEnd(e) {
+      const btn = e.currentTarget;
+      const touch = e.changedTouches && e.changedTouches[0];
+      if (!touch) return;
+      const rect = btn.getBoundingClientRect();
+      const inside =
+        touch.clientX >= rect.left - 8 &&
+        touch.clientX <= rect.right + 8 &&
+        touch.clientY >= rect.top - 8 &&
+        touch.clientY <= rect.bottom + 8;
+
+      if (e.cancelable) e.preventDefault();
+      if (inside) {
+        lastTouchSendAt = Date.now();
+        sendChat(document.activeElement === document.getElementById('chat-input'));
+      }
+    }
+
+    function handleSendBtnClick(e) {
+      if (Date.now() - lastTouchSendAt < 500) {
+        e.preventDefault();
+        return;
+      }
+      sendChat(document.activeElement === document.getElementById('chat-input'));
+    }
+
     async function sendChat(keepFocus = false) {
       const input = document.getElementById('chat-input');
-      const drawerOpen = isStickerDrawerOpen();
-      const shouldRefocus = !drawerOpen && (keepFocus || document.activeElement === input);
+      const shouldRefocus = keepFocus || document.activeElement === input;
       const pesan = input.value.trim();
       const fileToSend = chatAttachmentFile;
       if (!pesan && !fileToSend) return;
@@ -4618,13 +2986,10 @@ Verifying the web code structure
       const replyPayload = replyingToMessage ? { ...replyingToMessage } : null;
       input.value = '';
       input.style.height = '';
-      chatLastSelStart = 0;
-      chatLastSelEnd = 0;
       clearChatAttachment();
       cancelReply();
+      closeStickerDrawer();
 
-      // Kalau keyboard sedang terbuka, jaga fokus agar keyboard tidak nutup.
-      // Kalau panel emot/stiker sedang terbuka, biarkan panel tetap terbuka & keyboard tetap tertutup (gaya WA/Tele).
       if (shouldRefocus) {
         input.focus({ preventScroll: true });
       }
@@ -5650,7 +4015,6 @@ Verifying the web code structure
       document.getElementById('prof-bio').value = currentUser.Bio || '';
       document.getElementById('prof-pin').value = '';
       applyAppTheme(currentTheme, false);
-      updateGiphyKeyStatusUi();
       openModal('modal-settings');
       lucide.createIcons();
     }
@@ -5737,39 +4101,9 @@ Verifying the web code structure
       }
     }
 
-    let lightboxTouchStartX = null;
-
-    function handleLightboxTouchStart(e) {
-      const t = e.touches && e.touches[0];
-      lightboxTouchStartX = t ? t.clientX : null;
-    }
-
-    function handleLightboxTouchEnd(e) {
-      if (lightboxTouchStartX === null || lightboxItems.length <= 1) return;
-      const t = e.changedTouches && e.changedTouches[0];
-      if (!t) return;
-      const dx = t.clientX - lightboxTouchStartX;
-      lightboxTouchStartX = null;
-      if (Math.abs(dx) > 55) {
-        stepLightbox(dx < 0 ? 1 : -1);
-      }
-    }
-
-    document.addEventListener('keydown', (e) => {
-      const lb = document.getElementById('lightbox');
-      if (!lb || lb.classList.contains('hidden')) return;
-      if (e.key === 'Escape') closeLightbox();
-      else if (e.key === 'ArrowLeft') stepLightbox(-1);
-      else if (e.key === 'ArrowRight') stepLightbox(1);
-    });
-
     function closeLightbox() {
       const vidEl = document.getElementById('lightbox-video');
-      if (vidEl) {
-        vidEl.pause();
-        vidEl.removeAttribute('src');
-        vidEl.load();
-      }
+      if (vidEl) vidEl.pause();
       document.getElementById('lightbox').classList.add('hidden');
     }
 
@@ -5791,8 +4125,6 @@ Verifying the web code structure
         markPartnerMessagesAsRead();
         const box = document.getElementById('chat-messages');
         box.scrollTop = box.scrollHeight;
-      } else {
-        closeStickerDrawer();
       }
       lucide.createIcons();
     }
@@ -5870,5 +4202,3 @@ Verifying the web code structure
   </script>
 </body>
 </html>
-ourspace-index.html
-Menampilkan ourspace-index.html.
