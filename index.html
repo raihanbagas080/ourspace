@@ -3428,12 +3428,17 @@
       const res = await fetch(endpoint);
       if (!res.ok) throw new Error('GIPHY HTTP ' + res.status);
       const data = await res.json();
+      const seen = new Set();
       const items = (data.data || []).map(item => {
         const imgs = item.images || {};
         const preview = imgs.fixed_width_small?.url || imgs.fixed_width?.url || imgs.original?.url || '';
         const sendUrl = imgs.fixed_width?.url || imgs.downsized?.url || imgs.original?.url || preview;
-        return { title: item.title || 'GIF', preview, url: sendUrl };
-      }).filter(x => x.url);
+        return { id: item.id || preview, title: item.title || 'GIF', preview, url: sendUrl };
+      }).filter(x => {
+        if (!x.url || seen.has(x.id)) return false;
+        seen.add(x.id);
+        return true;
+      });
       giphyCache[cacheKey] = items;
       return items;
     }
@@ -3593,7 +3598,7 @@
             grid.innerHTML = combined.map(it => `
               <button type="button" data-url="${escapeHtml(it.url)}" data-label="${escapeHtml(it.title)}" data-fallback="🎬"
                 onmousedown="event.preventDefault()" onclick="handleStickerBtnClick(this)"
-                class="sticker-item-btn rounded-xl overflow-hidden aspect-square flex items-center justify-center p-1 transition-transform" style="touch-action: manipulation;">
+                class="sticker-item-btn w-full h-24 min-h-[96px] rounded-xl overflow-hidden flex items-center justify-center p-2 transition-transform" style="touch-action: manipulation;">
                 <img src="${escapeHtml(it.preview)}" alt="${escapeHtml(it.title)}" loading="lazy" decoding="async" class="w-full h-full object-contain pointer-events-none" />
               </button>
             `).join('');
