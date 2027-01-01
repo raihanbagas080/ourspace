@@ -2593,7 +2593,7 @@
     function handleChatInputKeydown(event) {
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
-        sendChat();
+        sendChat(true);
       }
     }
 
