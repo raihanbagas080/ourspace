@@ -3463,7 +3463,7 @@
         panel.innerHTML = items.map(it => `
           <button type="button" data-url="${escapeHtml(it.url)}" data-label="${escapeHtml(it.title)}" data-fallback="🎬"
             onmousedown="event.preventDefault()" onclick="handleStickerBtnClick(this)"
-            class="sticker-item-btn rounded-xl overflow-hidden aspect-square flex items-center justify-center p-1 transition-transform" style="touch-action: manipulation;">
+            class="sticker-item-btn w-full h-24 min-h-[96px] rounded-xl overflow-hidden flex items-center justify-center p-2 transition-transform" style="touch-action: manipulation;">
             <img src="${escapeHtml(it.preview)}" alt="${escapeHtml(it.title)}" loading="lazy" decoding="async" class="w-full h-full object-contain pointer-events-none" />
           </button>
         `).join('');
